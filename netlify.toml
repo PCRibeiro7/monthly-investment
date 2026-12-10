@@ -1,2 +1,6 @@
 [build]
-  publish = "netlify-site"
+  command = "npm run build"
+  publish = "netlify-site/dist"
+
+[build.environment]
+  NODE_VERSION = "22"

@@ -1,20 +1,29 @@
-import { GROUP } from './portfolio';
-import type { Holding, PortfolioInputs } from './portfolio';
+import { GROUP } from './holdings';
+import type { Holding } from './holdings';
+import type { PortfolioInputs } from './calculatePlan';
 
 const STORAGE_KEY = 'portfolio-rebalancer-v1';
 const LEGACY_EXAMPLE_SOURCE = 'Fictional example portfolio';
+const groupIds = Object.values(GROUP);
 
-interface PortfolioState {
+export interface PortfolioState {
     rows: Holding[];
     source: string;
     inputs: PortfolioInputs;
     marketSource: string;
 }
 
+const defaultInputs: PortfolioInputs = {
+    contribution: '1000',
+    exchangeRate: '5.50',
+    bitcoinMarketCap: '1000',
+    etherMarketCap: '200'
+};
+
 export const emptyPortfolio: PortfolioState = {
     rows: [],
     source: '',
-    inputs: { cash: '1000', fx: '5.50', bc: '1000', ec: '200' },
+    inputs: defaultInputs,
     marketSource: 'Default market assumptions. Refresh or edit before investing.'
 };
 
@@ -24,9 +33,13 @@ function isHolding(value: unknown): value is Holding {
     return typeof row.ticker === 'string'
         && typeof row.sheet === 'string'
         && typeof row.value === 'number' && Number.isFinite(row.value)
-        && Object.values(GROUP).some(group => group === row.group)
+        && groupIds.some(group => group === row.group)
         && (row.coin === '' || row.coin === 'BTC' || row.coin === 'ETH')
         && (row.currency === 'BRL' || row.currency === 'USD');
+}
+
+function readInput(value: unknown, fallback: string) {
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : fallback;
 }
 
 export function readPortfolio(): PortfolioState {
@@ -36,21 +49,20 @@ export function readPortfolio(): PortfolioState {
         const saved: unknown = JSON.parse(raw);
         if (!saved || typeof saved !== 'object') return emptyPortfolio;
 
-        const { rows, source, marketSource, ...values } = saved as Record<string, unknown>;
+        const { rows, source, marketSource, cash, fx, bc, ec } = saved as Record<string, unknown>;
         if (source === LEGACY_EXAMPLE_SOURCE || !Array.isArray(rows) || !rows.length || !rows.every(isHolding)) {
             return emptyPortfolio;
-        }
-
-        const { inputs } = emptyPortfolio;
-        function readInput(key: keyof PortfolioInputs) {
-            const value = values[key];
-            return typeof value === 'string' || typeof value === 'number' ? String(value) : inputs[key];
         }
 
         return {
             rows,
             source: typeof source === 'string' ? source : '',
-            inputs: { cash: readInput('cash'), fx: readInput('fx'), bc: readInput('bc'), ec: readInput('ec') },
+            inputs: {
+                contribution: readInput(cash, defaultInputs.contribution),
+                exchangeRate: readInput(fx, defaultInputs.exchangeRate),
+                bitcoinMarketCap: readInput(bc, defaultInputs.bitcoinMarketCap),
+                etherMarketCap: readInput(ec, defaultInputs.etherMarketCap)
+            },
             marketSource: typeof marketSource === 'string' && marketSource
                 ? marketSource
                 : 'Saved market assumptions; refresh before investing.'
@@ -61,8 +73,11 @@ export function readPortfolio(): PortfolioState {
 }
 
 export function savePortfolio({ rows, source, inputs, marketSource }: PortfolioState) {
+    const { contribution, exchangeRate, bitcoinMarketCap, etherMarketCap } = inputs;
+    // Preserve the v1 storage keys for existing portfolios.
+    const saved = { rows, source, cash: contribution, fx: exchangeRate, bc: bitcoinMarketCap, ec: etherMarketCap, marketSource };
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ rows, source, ...inputs, marketSource }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
         // The page still works when storage is unavailable.
     }

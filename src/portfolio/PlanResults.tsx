@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import type { Order, Plan } from './portfolio';
+import type { Order, Plan } from './calculatePlan';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 

@@ -1,11 +1,6 @@
-import { normalizeLabel } from './portfolio';
-import type { HoldingInput } from './portfolio';
-
-interface ZipEntry {
-    method: number;
-    size: number;
-    localOffset: number;
-}
+import { normalizeLabel } from '../portfolio/holdings';
+import type { HoldingInput } from '../portfolio/holdings';
+import { openZip } from './zip';
 
 type WorksheetRow = Record<string, string | undefined>;
 
@@ -15,66 +10,13 @@ interface HoldingColumns {
     valueColumn: string;
 }
 
-const DIRECTORY_END_SIGNATURE = 0x06054b50;
-const DIRECTORY_ENTRY_SIGNATURE = 0x02014b50;
 const WORKBOOK_RELATIONSHIPS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-
-// An XLSX is an Open XML ZIP archive. Decompress only the parts we read.
-function findDirectoryEnd(view: DataView) {
-    const firstOffset = view.byteLength - 22;
-    const lastOffset = Math.max(0, firstOffset - 65535);
-    for (let offset = firstOffset; offset >= lastOffset; offset--) {
-        if (view.getUint32(offset, true) === DIRECTORY_END_SIGNATURE) return offset;
-    }
-    throw Error('Not a valid XLSX ZIP archive.');
-}
-
-function openZip(buffer: ArrayBuffer) {
-    const view = new DataView(buffer);
-    const bytes = new Uint8Array(buffer);
-    const decoder = new TextDecoder();
-    const directoryEnd = findDirectoryEnd(view);
-    const entryCount = view.getUint16(directoryEnd + 10, true);
-    let offset = view.getUint32(directoryEnd + 16, true);
-    const entries = new Map<string, ZipEntry>();
-
-    for (let index = 0; index < entryCount; index++) {
-        if (view.getUint32(offset, true) !== DIRECTORY_ENTRY_SIGNATURE) {
-            throw Error('Invalid ZIP directory.');
-        }
-        const method = view.getUint16(offset + 10, true);
-        const size = view.getUint32(offset + 20, true);
-        const nameLength = view.getUint16(offset + 28, true);
-        const extraLength = view.getUint16(offset + 30, true);
-        const commentLength = view.getUint16(offset + 32, true);
-        const localOffset = view.getUint32(offset + 42, true);
-        const nameStart = offset + 46;
-        const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength));
-        entries.set(name, { method, size, localOffset });
-        offset = nameStart + nameLength + extraLength + commentLength;
-    }
-
-    return async function readEntry(name: string) {
-        const entry = entries.get(name);
-        if (!entry) return null;
-
-        const { localOffset, size, method } = entry;
-        const nameLength = view.getUint16(localOffset + 26, true);
-        const extraLength = view.getUint16(localOffset + 28, true);
-        const start = localOffset + 30 + nameLength + extraLength;
-        const content = bytes.subarray(start, start + size);
-        if (method === 0) return decoder.decode(content);
-        if (method !== 8) throw Error('Unsupported ZIP compression.');
-        const stream = new Blob([content]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        return new Response(stream).text();
-    };
-}
 
 function parseXml(content: string | null) {
     if (!content) throw Error('Missing spreadsheet XML.');
-    const document = new DOMParser().parseFromString(content, 'application/xml');
-    if (document.querySelector('parsererror')) throw Error('Invalid spreadsheet XML.');
-    return document;
+    const xml = new DOMParser().parseFromString(content, 'application/xml');
+    if (xml.querySelector('parsererror')) throw Error('Invalid spreadsheet XML.');
+    return xml;
 }
 
 function elements(root: Document | Element, name: string) {
@@ -147,16 +89,21 @@ function readHoldingRows(
     return holdings;
 }
 
-export async function readHoldings(buffer: ArrayBuffer) {
-    const readEntry = openZip(buffer);
-    const sheets = parseXml(await readEntry('xl/workbook.xml'));
-    const relationships = parseXml(await readEntry('xl/_rels/workbook.xml.rels'));
+function readWorksheetPaths(relationships: Document) {
     const paths = new Map<string, string>();
     for (const relationship of elements(relationships, 'Relationship')) {
         const id = relationship.getAttribute('Id');
         const target = relationship.getAttribute('Target');
         if (id && target) paths.set(id, resolvePath('xl', target));
     }
+    return paths;
+}
+
+export async function readHoldings(buffer: ArrayBuffer) {
+    const readEntry = openZip(buffer);
+    const workbook = parseXml(await readEntry('xl/workbook.xml'));
+    const relationships = parseXml(await readEntry('xl/_rels/workbook.xml.rels'));
+    const worksheetPaths = readWorksheetPaths(relationships);
     const sharedStringsXml = await readEntry('xl/sharedStrings.xml');
     const sharedStrings = sharedStringsXml
         ? elements(parseXml(sharedStringsXml), 'si').map(item => elementText(item, 't'))
@@ -164,20 +111,20 @@ export async function readHoldings(buffer: ArrayBuffer) {
 
     const holdings: HoldingInput[] = [];
     const skipped: string[] = [];
-    for (const sheet of elements(sheets, 'sheet')) {
+    for (const sheet of elements(workbook, 'sheet')) {
         const name = sheet.getAttribute('name') ?? '';
         const relationshipId = sheet.getAttributeNS(WORKBOOK_RELATIONSHIPS, 'id') || sheet.getAttribute('r:id');
-        const path = relationshipId ? paths.get(relationshipId) : undefined;
+        const path = relationshipId ? worksheetPaths.get(relationshipId) : undefined;
         if (!path) throw Error('Missing worksheet: ' + name);
 
         const rows = readRows(parseXml(await readEntry(path)), sharedStrings);
         const columns = findColumns(rows);
-        if (columns) {
-            for (const holding of readHoldingRows(rows, columns, name)) {
-                holdings.push(holding);
-            }
-        } else {
+        if (!columns) {
             skipped.push(name);
+            continue;
+        }
+        for (const holding of readHoldingRows(rows, columns, name)) {
+            holdings.push(holding);
         }
     }
 

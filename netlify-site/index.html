@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Portfolio Rebalancer</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f4f6f8;
+            --paper: #fff;
+            --ink: #172b3b;
+            --muted: #627486;
+            --line: #dbe3e9;
+            --accent: #087b76
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 15px/1.5 system-ui, -apple-system, sans-serif
+        }
+
+        main {
+            max-width: 1150px;
+            margin: auto;
+            padding: 32px 22px 60px
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 24px
+        }
+
+        h1 {
+            font-size: 28px;
+            letter-spacing: -.7px;
+            margin: 0
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 0 0 14px
+        }
+
+        p {
+            margin: 6px 0 12px;
+            color: var(--muted)
+        }
+
+        .eyebrow {
+            font-size: 11px;
+            font-weight: 750;
+            letter-spacing: 1.5px;
+            color: var(--accent);
+            text-transform: uppercase
+        }
+
+        .panel {
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 22px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px #20304005
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px
+        }
+
+        .two {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px
+        }
+
+        .metric {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 14px
+        }
+
+        .metric span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px
+        }
+
+        .metric strong {
+            display: block;
+            font-size: 23px;
+            letter-spacing: -.6px;
+            font-variant-numeric: tabular-nums
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 650;
+            color: var(--muted);
+            margin-bottom: 5px
+        }
+
+        input,
+        select,
+        button {
+            font: inherit
+        }
+
+        input[type=number],
+        select {
+            width: 100%;
+            border: 1px solid #c9d4dd;
+            border-radius: 8px;
+            background: white;
+            color: var(--ink);
+            padding: 9px 10px
+        }
+
+        button,
+        .file {
+            display: inline-block;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 9px 14px;
+            background: white;
+            color: var(--ink);
+            font-weight: 650;
+            cursor: pointer;
+            text-decoration: none
+        }
+
+        button.primary,
+        .file {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: wait
+        }
+
+        button:hover {
+            filter: brightness(.96)
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 13px
+        }
+
+        .small {
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        .bar {
+            display: flex;
+            height: 12px;
+            border-radius: 5px;
+            overflow: hidden;
+            background: #e9edf1;
+            margin: 10px 0 14px
+        }
+
+        .bar div {
+            transition: width .2s
+        }
+
+        .dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 3px;
+            margin-right: 9px
+        }
+
+        .scroll {
+            overflow: auto
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap
+        }
+
+        th,
+        td {
+            text-align: right;
+            padding: 11px 8px;
+            border-bottom: 1px solid var(--line)
+        }
+
+        th {
+            font-size: 12px;
+            color: var(--muted);
+            font-weight: 650
+        }
+
+        td:first-child,
+        th:first-child {
+            text-align: left
+        }
+
+        tr:last-child td {
+            border-bottom: none
+        }
+
+        .buy {
+            font-weight: 750;
+            color: var(--accent)
+        }
+
+        .track {
+            background: #e9edf1;
+            height: 6px;
+            border-radius: 3px;
+            width: 100%;
+            overflow: hidden;
+            margin: 4px 0
+        }
+
+        .track div {
+            height: 100%;
+            background: var(--accent)
+        }
+
+        .crypto-label {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 13px
+        }
+
+        .warn {
+            padding: 12px;
+            background: #fff4e0;
+            border: 1px solid #e8c78e;
+            border-radius: 8px;
+            color: #855500;
+            margin: 12px 0
+        }
+
+        .hidden {
+            display: none !important
+        }
+
+        details summary {
+            cursor: pointer;
+            font-weight: 650
+        }
+
+        .holdings {
+            max-height: 420px;
+            overflow: auto;
+            margin-top: 12px
+        }
+
+        .holdings select {
+            min-width: 155px;
+            padding: 5px
+        }
+
+        .holdings td {
+            font-size: 13px
+        }
+
+        .holdings th {
+            position: sticky;
+            top: 0;
+            background: white
+        }
+
+        .status {
+            margin-top: 9px;
+            min-height: 20px
+        }
+
+        .status.error {
+            color: #b42318
+        }
+
+        .status.ok {
+            color: var(--accent)
+        }
+
+        .footer {
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        @media(max-width:750px) {
+            main {
+                padding: 20px 12px
+            }
+
+            .grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr))
+            }
+
+            .two {
+                grid-template-columns: 1fr
+            }
+
+            .panel {
+                padding: 15px
+            }
+
+            .metric strong {
+                font-size: 19px
+            }
+
+            h1 {
+                font-size: 24px
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <header>
+            <div>
+                <div class="eyebrow">Personal investing tool</div>
+                <h1>Portfolio Rebalancer</h1>
+                <p>Monthly contributions · Buy-only optimization</p>
+            </div><label class="file">Import XLSX<input type="file" id="file" accept=".xlsx" hidden></label>
+        </header>
+        <section class="panel">
+            <div class="eyebrow">01 · Inputs</div>
+            <h2>Portfolio & market data</h2>
+            <p id="source"></p>
+            <div class="grid">
+                <div><label for="cash">Monthly contribution (BRL)</label><input id="cash" type="number" min="0"
+                        step="100" value="1000"></div>
+                <div><label for="fx">USD / BRL</label><input id="fx" type="number" min="0.0001" step="0.0001"
+                        value="5.50"></div>
+                <div><label for="bc">BTC market cap (USD billions)</label><input id="bc" type="number" min="0.001"
+                        step="0.01" value="1000"></div>
+                <div><label for="ec">ETH market cap (USD billions)</label><input id="ec" type="number" min="0.001"
+                        step="0.01" value="200"></div>
+            </div>
+            <div class="actions"><button id="refresh" class="primary">Refresh market data</button><button
+                    id="reset">Reset to example</button><span id="marketSource" class="small">Fictional market assumptions. Refresh or edit before investing.</span></div>
+            <div id="status" class="status small" role="status"></div>
+            <div id="problem" class="warn hidden"></div>
+            <details>
+                <summary>Review imported holdings and classification (<span id="count"></span>)</summary>
+                <p class="small">The export's current equity values are used as-is; foreign stocks and ETFs are
+                    converted from USD. Correct any unmapped or misclassified holdings before calculating.</p>
+                <div class="holdings">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Asset / source</th>
+                                <th>Export value</th>
+                                <th>Currency</th>
+                                <th>Category</th>
+                            </tr>
+                        </thead>
+                        <tbody id="holdings"></tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+        <div id="results">
+            <section class="panel">
+                <div class="eyebrow">02 · Summary</div>
+                <h2>Portfolio overview</h2>
+                <div class="grid">
+                    <div class="metric"><span>Current portfolio</span><strong id="total"></strong></div>
+                    <div class="metric"><span>Contribution</span><strong id="contribution"></strong></div>
+                    <div class="metric"><span>Projected portfolio</span><strong id="projected"></strong></div>
+                    <div class="metric"><span>BTC target within crypto</span><strong id="ratio"></strong></div>
+                </div>
+            </section>
+            <div class="two">
+                <section class="panel">
+                    <div class="eyebrow">03 · Orders</div>
+                    <h2>What to buy</h2>
+                    <div class="bar" id="buyBar"></div>
+                    <div class="scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Asset</th>
+                                    <th>Amount (BRL)</th>
+                                    <th>Share</th>
+                                </tr>
+                            </thead>
+                            <tbody id="buys"></tbody>
+                        </table>
+                    </div>
+                    <div class="actions"><button id="csv">Export purchases CSV</button></div>
+                </section>
+                <section class="panel">
+                    <div class="eyebrow">04 · Crypto</div>
+                    <h2>BTC / ETH distribution</h2>
+                    <div id="cryptoBars"></div>
+                    <div class="scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Coin</th>
+                                    <th>Current</th>
+                                    <th>Projected</th>
+                                    <th>Target</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cryptoTable"></tbody>
+                        </table>
+                    </div>
+                    <p id="cryptoGap" class="small"></p>
+                </section>
+            </div>
+            <section class="panel">
+                <div class="eyebrow">05 · Allocation</div>
+                <h2>Current vs projected vs target</h2>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Category</th>
+                                <th>Current value</th>
+                                <th>Current</th>
+                                <th>Buy</th>
+                                <th>Projected</th>
+                                <th>Target</th>
+                                <th>Gap (pp)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="allocation"></tbody>
+                    </table>
+                </div>
+                <div id="allocationBars"></div>
+            </section>
+        </div>
+        <p class="footer">Method: minimize squared percentage-point deviations across the five asset classes, then
+            minimize the BTC/ETH ratio deviation within the crypto contribution. No sales. Prices are from your uploaded
+            export; FX and market caps are editable. No brokerage fees or taxes are included. The app does not upload
+            your spreadsheet. Market refresh sends only public-data requests to CoinGecko and Frankfurter. Purchases are
+            amounts, not executed trades.</p>
+    </main>
+    <script>
+        'use strict';
+        const EXAMPLE = [
+            { "ticker": "BOVA11", "sheet": "ETF", "value": 6500 },
+            { "ticker": "BTC", "sheet": "Criptomoedas", "value": 1200 },
+            { "ticker": "ETH", "sheet": "Criptomoedas", "value": 450 },
+            { "ticker": "AVDV", "sheet": "ETF Exterior", "value": 900 },
+            { "ticker": "VBR", "sheet": "ETF Exterior", "value": 1100 },
+            { "ticker": "VT", "sheet": "ETF Exterior", "value": 4000 }
+        ];
+        const categories = ['Stock BR', 'Criptomoedas', 'Small Cap Value Ex-US', 'Small Cap Value US', 'Mercado Global'];
+        const targets = [.20, .05, .15, .15, .45], colors = ['#65778a', '#d38a22', '#087b76', '#8766c2', '#3778ce'];
+        const $ = id => document.getElementById(id), money = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), pct = n => (n * 100).toFixed(2) + '%';
+        const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        function classify(row) { const t = row.ticker.toUpperCase(), s = norm(row.sheet); let group = -1, coin = '', currency = ['stocks', 'etf exterior'].includes(s) ? 'USD' : 'BRL'; if (t === 'BTC' || t === 'ETH') { group = 1; coin = t } else if (t === 'AVDV') { group = 2 } else if (t === 'VBR') { group = 3 } else if (['VT', 'TUDO11', 'MUND11', 'WRLD11', 'VWRA'].includes(t) || s === 'stocks') { group = 4 } else if (s === 'acoes' || t === 'JBSS32' || ['PIBB11', 'BRAX11', 'BOVA11'].includes(t) || (s === 'fundos invest.' && norm(t).includes('eletrobras'))) { group = 0 } return { ...row, group, coin, currency }; }
+        let rows = EXAMPLE.map(classify), source = 'Fictional example portfolio', orders = [];
+        function status(msg, type = '') { $('status').textContent = msg; $('status').className = 'status small ' + type; }
+        function save() { try { localStorage.setItem('portfolio-rebalancer-v1', JSON.stringify({ rows, source, cash: $('cash').value, fx: $('fx').value, bc: $('bc').value, ec: $('ec').value, marketSource: $('marketSource').textContent })); } catch { } }
+        function load() { try { const v = JSON.parse(localStorage.getItem('portfolio-rebalancer-v1')); if (v && Array.isArray(v.rows) && v.rows.length) { rows = v.rows; source = v.source; for (const k of ['cash', 'fx', 'bc', 'ec']) $(k).value = v[k]; $('marketSource').textContent = v.marketSource || 'Saved market assumptions; refresh before investing.' } } catch { } }
+        function holdings() { $('source').textContent = source; $('count').textContent = rows.length; $('holdings').innerHTML = rows.map((r, i) => `<tr><td title="${esc(r.ticker)}">${esc(r.ticker.length > 34 ? r.ticker.slice(0, 32) + '…' : r.ticker)} <span class="small">${esc(r.sheet)}</span></td><td>${r.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td><select aria-label="Currency for ${esc(r.ticker)}" data-i="${i}" data-kind="currency">${['BRL', 'USD'].map(c => `<option ${r.currency === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td><td><select aria-label="Category for ${esc(r.ticker)}" data-i="${i}" data-kind="group"><option value="-1" ${r.group < 0 ? 'selected' : ''}>Unmapped</option>${categories.map((c, j) => `<option value="${j}" ${r.group === j ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="5" ${r.group === 5 ? 'selected' : ''}>Exclude</option></select></td></tr>`).join(''); }
+        $('holdings').addEventListener('change', e => { let { i, kind } = e.target.dataset; if (kind) { rows[i][kind] = kind === 'group' ? Number(e.target.value) : e.target.value; render(); } });
+        function optimize(values, cash) { const total = values.reduce((a, b) => a + b, 0) + cash; if (!cash) return values.map(() => 0); const deficits = values.map((v, i) => targets[i] * total - v); let lo = 0, hi = Math.max(0, ...deficits); for (let i = 0; i < 100; i++) { let mid = (lo + hi) / 2; if (deficits.reduce((s, d) => s + Math.max(0, d - mid), 0) > cash) lo = mid; else hi = mid; } let x = deficits.map(d => Math.max(0, d - hi)); let j = x.indexOf(Math.max(...x)); x[j] += cash - x.reduce((a, b) => a + b, 0); return x; }
+        function roundOrders(x, cash) { const cents = x.map(v => Math.floor(Math.max(0, v) * 100 + 1e-8)), order = x.map((v, i) => i).sort((a, b) => (x[b] * 100 - cents[b]) - (x[a] * 100 - cents[a])); let remaining = Math.round(cash * 100) - cents.reduce((a, b) => a + b, 0); for (let i = 0; i < remaining; i++)cents[order[i % order.length]]++; return cents.map(v => v / 100); }
+        function render() { save(); const fx = Number($('fx').value), bc = Number($('bc').value), ec = Number($('ec').value), cash = Math.round(Number($('cash').value) * 100) / 100; const unknown = rows.filter(r => r.group < 0 || (r.group === 1 && !['BTC', 'ETH'].includes(r.coin))); const issues = []; if (unknown.length) issues.push(`${unknown.length} holding(s) need classification; crypto must be BTC or ETH. Review holdings above.`); if (![fx, bc, ec].every(n => Number.isFinite(n) && n > 0) || !Number.isFinite(cash) || cash < 0 || $('cash').value === '') issues.push('Enter positive exchange rate and market caps, and a non-negative contribution.'); let values = [0, 0, 0, 0, 0], btc = 0, eth = 0; for (const r of rows) { if (r.group < 0 || r.group > 4) continue; let v = r.value * (r.currency === 'USD' ? fx : 1); values[r.group] += v; if (r.group === 1) { if (r.coin === 'BTC') btc += v; if (r.coin === 'ETH') eth += v; } } const total = values.reduce((a, b) => a + b, 0); if (!(total + cash > 0)) issues.push('Portfolio plus contribution must be positive.'); $('problem').textContent = issues.join(' '); $('problem').classList.toggle('hidden', !issues.length); $('results').classList.toggle('hidden', !!issues.length); if (issues.length) return; const post = total + cash, ratio = bc / (bc + ec), x = roundOrders(optimize(values, cash), cash), cryptoPost = btc + eth + x[1], bb = Math.min(x[1], Math.max(0, Math.round((cryptoPost * ratio - btc) * 100) / 100)), eb = Math.round((x[1] - bb) * 100) / 100; orders = [['PIBB11', x[0], colors[0]], ['BTC', bb, '#e49b25'], ['ETH', eb, '#8182d8'], ['AVDV', x[2], colors[2]], ['VBR', x[3], colors[3]], ['VT / TUDO11', x[4], colors[4]]]; $('total').textContent = money(total); $('contribution').textContent = money(cash); $('projected').textContent = money(post); $('ratio').textContent = pct(ratio); $('buys').innerHTML = orders.map(([n, v, c]) => `<tr><td><span class="dot" style="background:${c}"></span>${n}</td><td class="${v > .005 ? 'buy' : ''}">${money(v)}</td><td>${pct(cash ? v / cash : 0)}</td></tr>`).join(''); $('buyBar').innerHTML = orders.map(([n, v, c]) => `<div style="width:${cash ? v / cash * 100 : 0}%;background:${c}" title="${n}"></div>`).join(''); let cr = btc + eth ? btc / (btc + eth) : 0, pr = cryptoPost ? (btc + bb) / cryptoPost : 0; const cryptoData = [['Current', cr, btc + eth > 0], ['Projected', pr, cryptoPost > 0], ['Target', ratio, true]]; $('cryptoBars').innerHTML = cryptoData.map(([label, r, valid]) => `<div class="crypto-label"><span>${label}</span><strong>${valid ? 'BTC ' + pct(r) + ' / ETH ' + pct(1 - r) : 'No holdings'}</strong></div><div class="bar"><div style="width:${valid ? r * 100 : 0}%;background:#e49b25"></div><div style="width:${valid ? (1 - r) * 100 : 0}%;background:#8182d8"></div></div>`).join(''); $('cryptoTable').innerHTML = [['BTC', btc, bb, ratio], ['ETH', eth, eb, 1 - ratio]].map(([n, v, b, t]) => `<tr><td>${n}</td><td>${money(v)}</td><td>${money(v + b)}</td><td>${pct(t)}</td></tr>`).join(''); let need = pr < ratio ? Math.max(0, (eth + eb) / (1 - ratio) - cryptoPost) : Math.max(0, (btc + bb) / ratio - cryptoPost); $('cryptoGap').textContent = cryptoPost === 0 ? 'No projected crypto holdings.' : Math.abs(pr - ratio) < 1e-7 ? 'Market-cap target achieved.' : `Additional ${pr < ratio ? 'BTC' : 'ETH'} needed to reach the ratio: ${money(need)} (ignores overall crypto target).`; $('allocation').innerHTML = categories.map((n, i) => { let pp = (values[i] + x[i]) / post, gap = (pp - targets[i]) * 100; return `<tr><td><span class="dot" style="background:${colors[i]}"></span>${n}</td><td>${money(values[i])}</td><td>${pct(total ? values[i] / total : 0)}</td><td>${money(x[i])}</td><td><strong>${pct(pp)}</strong></td><td>${pct(targets[i])}</td><td>${gap >= 0 ? '+' : ''}${gap.toFixed(2)}</td></tr>` }).join(''); $('allocationBars').innerHTML = [['Current', values, total], ['Projected', values.map((v, i) => v + x[i]), post], ['Target', targets, 1]].map(([n, v, t]) => `<div class="small" style="margin-top:14px">${n}</div><div class="bar">${v.map((a, i) => `<div style="width:${t ? a / t * 100 : 0}%;background:${colors[i]}" title="${categories[i]}: ${pct(t ? a / t : 0)}"></div>`).join('')}</div>`).join(''); }
+        for (const k of ['cash', 'fx', 'bc', 'ec']) $(k).addEventListener('input', render);
+        $('reset').onclick = () => { rows = EXAMPLE.map(classify); source = 'Fictional example portfolio'; $('cash').value = '1000'; $('fx').value = '5.50'; $('bc').value = '1000'; $('ec').value = '200'; $('marketSource').textContent = 'Fictional market assumptions. Refresh or edit before investing.'; holdings(); render(); status('Example restored.', 'ok'); };
+        $('csv').onclick = () => { const csv = 'Asset;Amount (BRL)\n' + orders.map(([n, v]) => `${n};${v.toFixed(2).replace('.', ',')}`).join('\n'); const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = 'portfolio-purchases.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+        async function fetchJSON(url) { const response = await fetch(url, { signal: AbortSignal.timeout(15000) }); if (!response.ok) throw Error('HTTP ' + response.status); return response.json() }
+        $('refresh').onclick = async () => { const b = $('refresh'); b.disabled = true; status('Retrieving public market data…'); const r = await Promise.allSettled([fetchJSON('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin%2Cethereum&vs_currencies=usd&include_market_cap=true'), fetchJSON('https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL')]); const messages = []; if (r[0].status === 'fulfilled' && r[0].value.bitcoin?.usd_market_cap > 0 && r[0].value.ethereum?.usd_market_cap > 0) { $('bc').value = (r[0].value.bitcoin.usd_market_cap / 1e9).toFixed(4); $('ec').value = (r[0].value.ethereum.usd_market_cap / 1e9).toFixed(4); messages.push('CoinGecko caps: ' + new Date().toLocaleString()); } else messages.push('CoinGecko unavailable; caps unchanged.'); if (r[1].status === 'fulfilled' && r[1].value.rates?.BRL > 0) { $('fx').value = r[1].value.rates.BRL; messages.push('Frankfurter FX: ' + r[1].value.date); } else messages.push('FX unavailable; rate unchanged.'); $('marketSource').textContent = messages.join(' · '); status(messages.join(' · '), r.some(x => x.status === 'rejected') ? 'error' : 'ok'); render(); b.disabled = false; };
+        // XLSX is an Open XML ZIP archive. Read the central directory, then decompress only needed files locally.
+        async function unzip(buffer) { const d = new DataView(buffer), a = new Uint8Array(buffer); let end = -1; for (let i = a.length - 22; i >= Math.max(0, a.length - 65557); i--)if (d.getUint32(i, true) === 0x06054b50) { end = i; break } if (end < 0) throw Error('Not a valid XLSX ZIP archive.'); let pos = d.getUint32(end + 16, true), count = d.getUint16(end + 10, true), entries = new Map(); const decoder = new TextDecoder(); for (let j = 0; j < count; j++) { if (d.getUint32(pos, true) !== 0x02014b50) throw Error('Invalid ZIP directory.'); let method = d.getUint16(pos + 10, true), size = d.getUint32(pos + 20, true), nameLen = d.getUint16(pos + 28, true), extra = d.getUint16(pos + 30, true), comment = d.getUint16(pos + 32, true), local = d.getUint32(pos + 42, true), name = decoder.decode(a.slice(pos + 46, pos + 46 + nameLen)); entries.set(name, { method, size, local }); pos += 46 + nameLen + extra + comment; } return async name => { const e = entries.get(name); if (!e) return null; const start = e.local + 30 + d.getUint16(e.local + 26, true) + d.getUint16(e.local + 28, true), bytes = a.slice(start, start + e.size); if (e.method === 0) return decoder.decode(bytes); if (e.method !== 8) throw Error('Unsupported ZIP compression.'); const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return new Response(stream).text(); }; }
+        const xml = s => { if (!s) throw Error('Missing spreadsheet XML.'); const x = new DOMParser().parseFromString(s, 'application/xml'); if (x.querySelector('parsererror')) throw Error('Invalid spreadsheet XML.'); return x };
+        const nodes = (x, n) => Array.from(x.getElementsByTagNameNS('*', n)); const txt = (x, n) => nodes(x, n).map(v => v.textContent).join('');
+        function resolvePath(base, target) { if (target.startsWith('/')) return target.slice(1); const arr = (base + '/' + target).split('/'), out = []; for (const a of arr) { if (a === '..') out.pop(); else if (a !== '.') out.push(a) } return out.join('/'); }
+        async function parseXlsx(buffer) { const get = await unzip(buffer), wb = xml(await get('xl/workbook.xml')), rels = xml(await get('xl/_rels/workbook.xml.rels')), paths = new Map(nodes(rels, 'Relationship').map(r => [r.getAttribute('Id'), resolvePath('xl', r.getAttribute('Target'))])); let ss = [], st = await get('xl/sharedStrings.xml'); if (st) ss = nodes(xml(st), 'si').map(s => txt(s, 't')); let imported = [], skipped = []; for (const sh of nodes(wb, 'sheet')) { const name = sh.getAttribute('name'), rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id'), path = paths.get(rid); if (!path) throw Error('Missing worksheet: ' + name); const sheet = xml(await get(path)); const matrix = nodes(sheet, 'row').map(r => { const record = {}; for (const c of nodes(r, 'c')) { let col = (c.getAttribute('r') || '').replace(/\d/g, ''), t = c.getAttribute('t'), v = txt(c, 'v'); record[col] = t === 's' ? ss[Number(v)] : t === 'inlineStr' ? txt(c, 't') : v; } return record }); let head = matrix.findIndex(r => Object.values(r).some(v => norm(v) === 'ativo') && Object.values(r).some(v => norm(v) === 'patrimonio atual')); if (head < 0) { skipped.push(name); continue } let h = matrix[head], tc = Object.keys(h).find(k => norm(h[k]) === 'ativo'), vc = Object.keys(h).find(k => norm(h[k]) === 'patrimonio atual'); for (const row of matrix.slice(head + 1)) { let ticker = String(row[tc] || '').trim(), raw = row[vc]; if (!ticker || raw === undefined || raw === '') continue; if (['total', 'subtotal'].includes(norm(ticker))) continue; let value = Number(raw); if (!Number.isFinite(value) || value < 0) throw Error(`Invalid value for ${ticker} in ${name}.`); imported.push(classify({ ticker, sheet: name, value })); } } if (!imported.length) throw Error('No portfolio holdings found. Expected ATIVO and PATRIMÔNIO ATUAL columns.'); return { imported, skipped }; }
+        $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { status('Reading workbook…'); const { imported, skipped } = await parseXlsx(await f.arrayBuffer()); rows = imported; source = f.name + ' — imported ' + new Date().toLocaleString() + (skipped.length ? ' · Sheets without expected headers excluded: ' + skipped.join(', ') : ''); holdings(); render(); status(`Imported ${rows.length} holdings. Review classifications and refresh market assumptions.`, 'ok'); } catch (err) { status('Import failed: ' + err.message + ' Previous portfolio retained.', 'error'); } finally { e.target.value = ''; } };
+        load(); holdings(); render();
+    </script>
+</body>
+
+</html>

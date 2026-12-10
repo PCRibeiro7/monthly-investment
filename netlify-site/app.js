@@ -1,12 +1,12 @@
 'use strict';
 
 (() => {
-    const { GROUP, categories, classify, exampleHoldings } = portfolio;
+    const { GROUP, categories, classify } = portfolio;
     const STORAGE_KEY = 'portfolio-rebalancer-v1';
-    const EXAMPLE_SOURCE = 'Fictional example portfolio';
+    const LEGACY_EXAMPLE_SOURCE = 'Fictional example portfolio';
     const byId = id => document.getElementById(id);
     const inputIds = ['cash', 'fx', 'bc', 'ec'];
-    const exampleMarketSource = byId('marketSource').textContent;
+    const defaultMarketSource = byId('marketSource').textContent;
     const currencies = ['BRL', 'USD'];
     const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
     const equity = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -16,10 +16,11 @@
         { id: GROUP.EXCLUDED, label: 'Exclude' }
     ];
 
-    let rows;
-    let source;
+    let rows = [];
+    let source = '';
     let orders = [];
     let importVersion = 0;
+    let marketVersion = 0;
 
     function percent(share) {
         return (share * 100).toFixed(2) + '%';
@@ -30,10 +31,11 @@
         return String(value).replace(/[&<>"']/g, character => entities[character]);
     }
 
-    function showStatus(message, type = '') {
-        const status = byId('status');
+    function showStatus(id, message, type = '') {
+        const status = byId(id);
         status.textContent = message;
-        status.className = 'status small ' + type;
+        status.classList.toggle('ok', type === 'ok');
+        status.classList.toggle('error', type === 'error');
     }
 
     function setInputs(values) {
@@ -42,20 +44,12 @@
         }
     }
 
-    function restoreExample() {
-        rows = exampleHoldings.map(classify);
-        source = EXAMPLE_SOURCE;
-        for (const id of inputIds) {
-            const input = byId(id);
-            input.value = input.defaultValue;
-        }
-        byId('marketSource').textContent = exampleMarketSource;
-    }
-
     function readSavedPortfolio() {
         try {
             const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            if (Array.isArray(saved?.rows) && saved.rows.length) return saved;
+            if (Array.isArray(saved?.rows) && saved.rows.length && saved.source !== LEGACY_EXAMPLE_SOURCE) {
+                return saved;
+            }
         } catch {
             // Storage can be unavailable, or the saved data can be invalid.
         }
@@ -194,14 +188,21 @@
     }
 
     function render() {
+        const results = byId('results');
+        if (!rows.length) {
+            results.hidden = true;
+            orders = [];
+            return;
+        }
+
         const inputs = Object.fromEntries(inputIds.map(id => [id, byId(id).value]));
         savePortfolio(inputs);
         const { issues, plan } = portfolio.calculate(rows, inputs);
 
         const problem = byId('problem');
         problem.textContent = issues.join(' ');
-        problem.classList.toggle('hidden', !!plan);
-        byId('results').classList.toggle('hidden', !plan);
+        problem.hidden = !!plan;
+        results.hidden = !plan;
         orders = plan?.orders ?? [];
         if (!plan) return;
 
@@ -209,6 +210,16 @@
         renderOrders(orders, plan.contribution);
         renderCrypto(plan.crypto);
         renderAllocation(plan.allocations, plan.currentTotal, plan.projectedTotal);
+    }
+
+    function renderPortfolio() {
+        const hasPortfolio = rows.length > 0;
+        byId('setup').hidden = hasPortfolio;
+        byId('replace').hidden = !hasPortfolio;
+        byId('inputs').hidden = !hasPortfolio;
+        byId('method').hidden = !hasPortfolio;
+        renderHoldings();
+        render();
     }
 
     function changeHolding(event) {
@@ -219,12 +230,28 @@
         }
     }
 
-    function reset() {
+    function clearPortfolio() {
         importVersion++;
-        restoreExample();
-        renderHoldings();
-        render();
-        showStatus('Example restored.', 'ok');
+        marketVersion++;
+        rows = [];
+        source = '';
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch {
+            // The page still works when storage is unavailable.
+        }
+
+        for (const id of inputIds) {
+            const input = byId(id);
+            input.value = input.defaultValue;
+        }
+        byId('review').open = false;
+        byId('refresh').disabled = false;
+        byId('marketSource').textContent = defaultMarketSource;
+        showStatus('status', '');
+        renderPortfolio();
+        byId('upload').focus();
+        showStatus('importStatus', 'Portfolio cleared.', 'ok');
     }
 
     function exportPurchases() {
@@ -240,17 +267,20 @@
 
     async function refreshMarket(event) {
         const button = event.currentTarget;
+        const version = ++marketVersion;
         button.disabled = true;
-        showStatus('Retrieving public market data…');
+        showStatus('status', 'Retrieving public market data…');
 
         try {
             const { inputs, message, failed } = await market.refresh();
+            if (version !== marketVersion) return;
+
             setInputs(inputs);
             byId('marketSource').textContent = message;
-            showStatus(message, failed ? 'error' : 'ok');
+            showStatus('status', message, failed ? 'error' : 'ok');
             render();
         } finally {
-            button.disabled = false;
+            if (version === marketVersion) button.disabled = false;
         }
     }
 
@@ -259,23 +289,26 @@
         const file = input.files[0];
         if (!file) return;
 
-        // A newer selection or reset supersedes this asynchronous read.
+        // A newer selection or clearing the portfolio supersedes this asynchronous read.
         const version = ++importVersion;
         input.value = '';
-        showStatus('Reading workbook…');
+        showStatus('importStatus', 'Reading workbook…');
         try {
             const { holdings, skipped } = await workbook.readHoldings(await file.arrayBuffer());
             if (version !== importVersion) return;
 
+            const focusInputs = document.activeElement === byId('upload');
             rows = holdings.map(classify);
             source = file.name + ' — imported ' + new Date().toLocaleString();
             if (skipped.length) source += ' · Sheets without expected headers excluded: ' + skipped.join(', ');
-            renderHoldings();
-            render();
-            showStatus(`Imported ${rows.length} holdings. Review classifications and refresh market assumptions.`, 'ok');
+            renderPortfolio();
+            if (focusInputs) byId('cash').focus();
+            const holdingLabel = rows.length === 1 ? 'holding' : 'holdings';
+            showStatus('importStatus', `Imported ${rows.length} ${holdingLabel}. Review classifications and refresh market assumptions.`, 'ok');
         } catch (error) {
             if (version === importVersion) {
-                showStatus('Import failed: ' + error.message + ' Previous portfolio retained.', 'error');
+                const retained = rows.length ? ' Previous portfolio retained.' : '';
+                showStatus('importStatus', 'Could not import the workbook. ' + error.message + retained, 'error');
             }
         }
     }
@@ -286,16 +319,16 @@
         source = saved.source;
         setInputs(saved);
         byId('marketSource').textContent = saved.marketSource || 'Saved market assumptions; refresh before investing.';
-    } else {
-        restoreExample();
     }
 
     byId('holdings').addEventListener('change', changeHolding);
     for (const id of inputIds) byId(id).addEventListener('input', render);
-    byId('reset').addEventListener('click', reset);
+    byId('clear').addEventListener('click', clearPortfolio);
     byId('csv').addEventListener('click', exportPurchases);
     byId('refresh').addEventListener('click', refreshMarket);
+    for (const id of ['upload', 'replace']) {
+        byId(id).addEventListener('click', () => byId('file').click());
+    }
     byId('file').addEventListener('change', importWorkbook);
-    renderHoldings();
-    render();
+    renderPortfolio();
 })();

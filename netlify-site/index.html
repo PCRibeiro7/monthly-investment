@@ -19,9 +19,20 @@
                 <div class="eyebrow">Personal investing tool</div>
                 <h1>Portfolio Rebalancer</h1>
                 <p>Monthly contributions · Buy-only optimization</p>
-            </div><label class="file">Import XLSX<input type="file" id="file" accept=".xlsx" hidden></label>
+            </div>
+            <button id="replace" class="primary" type="button" hidden>Upload updated XLSX</button>
         </header>
-        <section class="panel">
+        <input type="file" id="file" accept=".xlsx" hidden>
+        <section id="setup" class="panel setup" aria-labelledby="setup-title">
+            <h2 id="setup-title">Import your portfolio</h2>
+            <p>Update your holdings in Excel, then upload the XLSX file to generate your portfolio overview and
+                purchase plan.</p>
+            <p>Include at least one holding under the <strong>ATIVO</strong> and <strong>PATRIMÔNIO ATUAL</strong>
+                column headers.</p>
+            <button id="upload" class="primary" type="button">Upload XLSX</button>
+        </section>
+        <div id="importStatus" class="status import-status small" role="status"></div>
+        <section id="inputs" class="panel" hidden>
             <div class="eyebrow">01 · Inputs</div>
             <h2>Portfolio & market data</h2>
             <p id="source"></p>
@@ -36,10 +47,10 @@
                         step="0.01" value="200"></div>
             </div>
             <div class="actions"><button id="refresh" class="primary">Refresh market data</button><button
-                    id="reset">Reset to example</button><span id="marketSource" class="small">Fictional market assumptions. Refresh or edit before investing.</span></div>
+                    id="clear">Clear portfolio</button><span id="marketSource" class="small">Default market assumptions. Refresh or edit before investing.</span></div>
             <div id="status" class="status small" role="status"></div>
-            <div id="problem" class="warn hidden"></div>
-            <details>
+            <div id="problem" class="warn" hidden></div>
+            <details id="review">
                 <summary>Review imported holdings and classification (<span id="count"></span>)</summary>
                 <p class="small">The export's current equity values are used as-is; foreign stocks and ETFs are
                     converted from USD. Correct any unmapped or misclassified holdings before calculating.</p>
@@ -58,7 +69,7 @@
                 </div>
             </details>
         </section>
-        <div id="results">
+        <div id="results" hidden>
             <section class="panel">
                 <div class="eyebrow">02 · Summary</div>
                 <h2>Portfolio overview</h2>
@@ -130,8 +141,8 @@
                 <div id="allocationBars"></div>
             </section>
         </div>
-        <p class="footer">Method: minimize squared percentage-point deviations across the five asset classes, then
-            minimize the BTC/ETH ratio deviation within the crypto contribution. No sales. Prices are from your uploaded
+        <p id="method" class="footer" hidden>Method: minimize squared percentage-point deviations across the five asset
+            classes, then minimize the BTC/ETH ratio deviation within the crypto contribution. No sales. Prices are from your uploaded
             export; FX and market caps are editable. No brokerage fees or taxes are included. The app does not upload
             your spreadsheet. Market refresh sends only public-data requests to CoinGecko and Frankfurter. Purchases are
             amounts, not executed trades.</p>

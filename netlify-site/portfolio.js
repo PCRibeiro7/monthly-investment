@@ -18,14 +18,6 @@ const portfolio = (() => {
         { id: GROUP.SMALL_CAP_US, label: 'Small Cap Value US', target: .15, color: '#8766c2', asset: 'VBR' },
         { id: GROUP.GLOBAL, label: 'Mercado Global', target: .45, color: '#3778ce', asset: 'VT / TUDO11' }
     ];
-    const exampleHoldings = [
-        { ticker: 'BOVA11', sheet: 'ETF', value: 6500 },
-        { ticker: 'BTC', sheet: 'Criptomoedas', value: 1200 },
-        { ticker: 'ETH', sheet: 'Criptomoedas', value: 450 },
-        { ticker: 'AVDV', sheet: 'ETF Exterior', value: 900 },
-        { ticker: 'VBR', sheet: 'ETF Exterior', value: 1100 },
-        { ticker: 'VT', sheet: 'ETF Exterior', value: 4000 }
-    ];
 
     function normalizeLabel(label) {
         return String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
@@ -197,5 +189,5 @@ const portfolio = (() => {
         };
     }
 
-    return { GROUP, categories, exampleHoldings, normalizeLabel, classify, calculate };
+    return { GROUP, categories, normalizeLabel, classify, calculate };
 })();

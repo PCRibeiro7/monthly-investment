@@ -40,7 +40,7 @@ function sum(amounts: number[]) {
     return amounts.reduce((total, amount) => total + amount, 0);
 }
 
-function roundMoney(amount: number) {
+export function roundMoney(amount: number) {
     return Math.round(amount * 100) / 100;
 }
 

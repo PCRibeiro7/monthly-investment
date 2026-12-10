@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { Ref } from 'react';
+import { roundMoney } from './calculatePlan';
 import { categories, GROUP } from './holdings';
 import type { Currency, GroupId, Holding, HoldingOverrides } from './holdings';
 import type { PortfolioInputs } from './calculatePlan';
@@ -14,6 +16,7 @@ const marketFields = [
 ] as const;
 
 const currencies: Currency[] = ['BRL', 'USD'];
+const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const equity = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const marketValue = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 });
 const groupOptions = [
@@ -99,7 +102,12 @@ export function PortfolioEditor({
     onMarketRefresh,
     onClear
 }: PortfolioEditorProps) {
+    const [contributionDraft, setContributionDraft] = useState<string | null>(null);
     const { rows, source, inputs } = portfolio;
+    const contribution = roundMoney(Number(inputs.contribution));
+    const formattedContribution = inputs.contribution.trim() !== '' && Number.isFinite(contribution)
+        ? money.format(contribution)
+        : inputs.contribution;
     const unavailableFields = !refreshing && marketData
         ? marketFields.filter(({ name }) => marketData.inputs[name] === undefined)
         : [];
@@ -119,6 +127,17 @@ export function PortfolioEditor({
         marketStatus = { message: `Market data updated. ${marketData.source}`, type: 'ok' };
     }
 
+    function updateContribution(value: string) {
+        const amount = value.trim().replace(/^(-?)R\$\s*/, '$1');
+        if (!/^[+-]?[\d.,]*(?:e[+-]?\d*)?$/i.test(amount)) return;
+
+        const ungrouped = /^-?\d{1,3}(?:\.\d{3})+(?:,\d*)?$/.test(amount)
+            ? amount.replaceAll('.', '')
+            : amount;
+        setContributionDraft(value);
+        onInputChange('contribution', ungrouped.replace(',', '.'));
+    }
+
     return (
         <section id="inputs" className="panel">
             <div className="portfolio-heading">
@@ -132,12 +151,13 @@ export function PortfolioEditor({
                 <label htmlFor="cash">Monthly contribution (BRL)</label>
                 <input
                     id="cash"
-                    type="number"
-                    min={0}
-                    step={100}
+                    type="text"
+                    inputMode="decimal"
                     ref={cashInputRef}
-                    value={inputs.contribution}
-                    onChange={event => onInputChange('contribution', event.currentTarget.value)}
+                    value={contributionDraft ?? formattedContribution}
+                    onFocus={() => setContributionDraft(inputs.contribution.replace('.', ','))}
+                    onBlur={() => setContributionDraft(null)}
+                    onChange={event => updateContribution(event.currentTarget.value)}
                 />
             </div>
             <section className="market-data" aria-labelledby="market-heading">

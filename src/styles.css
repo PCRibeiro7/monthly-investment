@@ -327,6 +327,7 @@ button {
     font: inherit
 }
 
+.contribution-input input,
 input[type=number],
 select {
     width: 100%;

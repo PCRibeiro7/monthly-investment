@@ -67,21 +67,219 @@ p {
     box-shadow: 0 2px 8px #20304005
 }
 
+.import-screen {
+    --setup-width: 710px;
+    max-width: none;
+    min-height: 100dvh;
+    padding: 0 clamp(14px, 4vw, 44px) 42px;
+    background: radial-gradient(ellipse at 50% 0%, #e8f3ef, transparent 70%), #f5f8f7;
+}
+
+.import-screen header {
+    max-width: 1106px;
+    margin: 0 auto;
+    padding: 20px 0;
+    border-bottom: 1px solid #d7e4df;
+}
+
+.setup-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+.setup-brand h1 {
+    margin: 0;
+    font-size: 17px;
+    letter-spacing: -.025em;
+}
+
+.setup-brand-mark {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 3px;
+    width: 36px;
+    height: 36px;
+    padding-bottom: 10px;
+    border-radius: 10px;
+    background: #125651;
+    color: white;
+}
+
+.setup-brand-mark::before,
+.setup-brand-mark span,
+.setup-brand-mark::after {
+    content: '';
+    width: 4px;
+    border-radius: 1px;
+    background: currentColor;
+}
+
+.setup-brand-mark::before { height: 7px; }
+.setup-brand-mark span { height: 11px; }
+.setup-brand-mark::after { height: 16px; }
+
 .panel.setup {
-    padding: clamp(22px, 5vw, 44px)
+    max-width: var(--setup-width);
+    margin: clamp(30px, 7vw, 64px) auto 0;
+    padding: clamp(18px, 5vw, 36px);
+    border-color: #d8e5df;
+    border-radius: 22px;
+    box-shadow: 0 14px 38px #173b2d0a, 0 2px 4px #173b2d05;
 }
 
-.setup h2 {
-    font-size: 24px;
-    margin-bottom: 10px
+.setup-intro {
+    margin-bottom: 24px;
 }
 
-.setup p {
-    max-width: 60ch
+.setup-intro h2 {
+    margin: 0 0 8px;
+    font-size: clamp(29px, 5vw, 40px);
+    line-height: 1.12;
+    letter-spacing: -.045em;
 }
 
-.setup button {
-    margin-top: 8px
+.setup-intro p {
+    max-width: 48ch;
+    margin: 0;
+}
+
+.workbook-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: clamp(22px, 4vw, 30px) 12px;
+    border: 1.5px dashed #85a89c;
+    border-radius: 14px;
+    background: #f5faf8;
+    text-align: center;
+    transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+
+.workbook-dropzone:hover,
+.workbook-dropzone:focus-within {
+    border-color: var(--accent);
+}
+
+.workbook-dropzone.is-dragging {
+    border-color: var(--accent);
+    background: #e0f3eb;
+    box-shadow: 0 0 0 3px #087b7626;
+}
+
+.workbook-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid #d3e7df;
+    border-radius: 12px;
+    background: #e7f3ee;
+    color: #236454;
+}
+
+.workbook-icon::before {
+    content: '';
+    width: 17px;
+    height: 22px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+}
+
+.workbook-icon::after {
+    content: '';
+    position: absolute;
+    width: 10px;
+    height: 5px;
+    border-block: 1px solid currentColor;
+    background: linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+}
+
+.workbook-dropzone-title {
+    margin: 2px 0 4px;
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.workbook-dropzone button {
+    min-height: 44px;
+    padding-inline: 19px;
+}
+
+.workbook-dropzone button:focus-visible {
+    outline: 2px solid #125651;
+    outline-offset: 3px;
+}
+
+.workbook-format {
+    margin: 0;
+    font-size: 12px;
+}
+
+.workbook-requirements {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    margin-top: 20px;
+    padding: 13px 15px;
+    border: 1px solid #e1e8e5;
+    border-radius: 10px;
+    background: #f7f9f8;
+    font-size: 13px;
+}
+
+.workbook-requirements p {
+    margin: 1px 0 0;
+}
+
+.workbook-columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.workbook-columns code {
+    padding: 4px 7px;
+    border: 1px solid #dce8e3;
+    border-radius: 5px;
+    background: white;
+    color: #245b4d;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.import-screen .import-status:not(:empty) {
+    max-width: var(--setup-width);
+    margin: 12px auto 0;
+    padding: 11px 15px;
+    border: 1px solid #d8e5df;
+    border-radius: 10px;
+    background: white;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.import-screen .import-status.error {
+    border-color: #f0c8c1;
+    background: #fff6f4;
+}
+
+.setup-privacy {
+    margin: 14px 0 0;
+    font-size: 12px;
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workbook-dropzone {
+        transition: none;
+    }
 }
 
 .grid {

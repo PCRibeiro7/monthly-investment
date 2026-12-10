@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, DragEvent as ReactDragEvent } from 'react';
 import { refreshMarketData } from './market';
 import { calculate, categories, classify, GROUP } from './portfolio';
 import type { Currency, GroupId, Holding, PortfolioInputs } from './portfolio';
@@ -95,6 +95,8 @@ export function App() {
     const [importStatus, setImportStatus] = useState<StatusMessage | null>(null);
     const [marketStatus, setMarketStatus] = useState<StatusMessage | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [draggingWorkbook, setDraggingWorkbook] = useState(false);
+    const dragDepth = useRef(0);
     const fileInput = useRef<HTMLInputElement>(null);
     const uploadButton = useRef<HTMLButtonElement>(null);
     const cashInput = useRef<HTMLInputElement>(null);
@@ -117,6 +119,21 @@ export function App() {
         if (focusAfterPortfolioChange.current === 'cash') cashInput.current?.focus();
         if (focusAfterPortfolioChange.current === 'upload') uploadButton.current?.focus();
         focusAfterPortfolioChange.current = null;
+    }, [hasPortfolio]);
+
+    useEffect(() => {
+        if (hasPortfolio) return;
+
+        function preventFileNavigation(event: DragEvent) {
+            if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+        }
+
+        window.addEventListener('dragover', preventFileNavigation);
+        window.addEventListener('drop', preventFileNavigation);
+        return () => {
+            window.removeEventListener('dragover', preventFileNavigation);
+            window.removeEventListener('drop', preventFileNavigation);
+        };
     }, [hasPortfolio]);
 
     function changeInput(id: keyof PortfolioInputs, value: string) {
@@ -160,17 +177,21 @@ export function App() {
         }
     }
 
-    async function importWorkbook(event: ChangeEvent<HTMLInputElement>) {
-        const input = event.currentTarget;
-        const file = input.files?.[0];
-        if (!file) return;
-
+    async function importWorkbook(files: FileList) {
         // A newer selection or clearing the portfolio supersedes this asynchronous read.
         const version = ++importVersion.current;
-        input.value = '';
-        setImportStatus({ message: 'Reading workbook…' });
+
         try {
-            const { holdings, skipped } = await readHoldings(await file.arrayBuffer());
+            if (files.length !== 1) throw Error('Choose one Excel workbook at a time.');
+            const file = files[0];
+            if (!file.name.toLowerCase().endsWith('.xlsx')) throw Error('Choose an Excel workbook with the .xlsx extension.');
+            if (file.size === 0) throw Error('The workbook is empty. Choose a workbook with holdings.');
+
+            setImportStatus({ message: `Reading ${file.name}…` });
+            const buffer = await file.arrayBuffer();
+            if (version !== importVersion.current) return;
+
+            const { holdings, skipped } = await readHoldings(buffer);
             if (version !== importVersion.current) return;
 
             const importedRows = holdings.map(classify);
@@ -195,36 +216,111 @@ export function App() {
         }
     }
 
+    function selectWorkbook(event: ChangeEvent<HTMLInputElement>) {
+        const input = event.currentTarget;
+        if (input.files?.length) void importWorkbook(input.files);
+        input.value = '';
+    }
+
+    function enterDropzone(event: ReactDragEvent<HTMLDivElement>) {
+        if (!event.dataTransfer.types.includes('Files')) return;
+
+        event.preventDefault();
+        dragDepth.current++;
+        setDraggingWorkbook(true);
+    }
+
+    function leaveDropzone() {
+        if (dragDepth.current === 0) return;
+
+        dragDepth.current--;
+        if (dragDepth.current === 0) setDraggingWorkbook(false);
+    }
+
+    function allowWorkbookDrop(event: ReactDragEvent<HTMLDivElement>) {
+        if (!event.dataTransfer.types.includes('Files')) return;
+
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+    }
+
+    function dropWorkbook(event: ReactDragEvent<HTMLDivElement>) {
+        const { dataTransfer } = event;
+        if (!dataTransfer.types.includes('Files')) return;
+
+        event.preventDefault();
+        dragDepth.current = 0;
+        setDraggingWorkbook(false);
+        void importWorkbook(dataTransfer.files);
+    }
+
     const openFilePicker = () => fileInput.current?.click();
 
     return (
-        <main>
+        <main className={hasPortfolio ? undefined : 'import-screen'}>
             <header>
-                <div>
-                    <div className="eyebrow">Personal investing tool</div>
-                    <h1>Portfolio Rebalancer</h1>
-                    <p>Monthly contributions · Buy-only optimization</p>
-                </div>
-                {hasPortfolio && (
-                    <button id="replace" className="primary" type="button" onClick={openFilePicker}>
-                        Upload updated XLSX
-                    </button>
+                {hasPortfolio ? (
+                    <>
+                        <div>
+                            <div className="eyebrow">Personal investing tool</div>
+                            <h1>Portfolio Rebalancer</h1>
+                            <p>Monthly contributions · Buy-only optimization</p>
+                        </div>
+                        <button id="replace" className="primary" type="button" onClick={openFilePicker}>
+                            Upload updated XLSX
+                        </button>
+                    </>
+                ) : (
+                    <div className="setup-brand">
+                        <span className="setup-brand-mark" aria-hidden="true"><span /></span>
+                        <h1>Portfolio Rebalancer</h1>
+                    </div>
                 )}
             </header>
-            <input id="file" type="file" accept=".xlsx" hidden ref={fileInput} onChange={importWorkbook} />
+            <input id="file" type="file" accept=".xlsx" hidden ref={fileInput} onChange={selectWorkbook} />
             {!hasPortfolio && (
                 <section id="setup" className="panel setup" aria-labelledby="setup-title">
-                    <h2 id="setup-title">Import your portfolio</h2>
-                    <p>Update your holdings in Excel, then upload the XLSX file to generate your portfolio overview and
-                        purchase plan.</p>
-                    <p>Include at least one holding under the <strong>ATIVO</strong> and <strong>PATRIMÔNIO ATUAL</strong>
-                        {' '}column headers.</p>
-                    <button id="upload" className="primary" type="button" onClick={openFilePicker} ref={uploadButton}>
-                        Upload XLSX
-                    </button>
+                    <div className="setup-intro">
+                        <h2 id="setup-title">Import your portfolio</h2>
+                        <p>Add your holdings to see your current allocation and build a monthly purchase plan.</p>
+                    </div>
+                    <div
+                        className={draggingWorkbook ? 'workbook-dropzone is-dragging' : 'workbook-dropzone'}
+                        onDragEnter={enterDropzone}
+                        onDragOver={allowWorkbookDrop}
+                        onDragLeave={leaveDropzone}
+                        onDrop={dropWorkbook}
+                    >
+                        <span className="workbook-icon" aria-hidden="true" />
+                        <p className="workbook-dropzone-title">
+                            {draggingWorkbook ? 'Release to import your workbook' : 'Drop your Excel workbook here'}
+                        </p>
+                        <button
+                            id="upload"
+                            className="primary"
+                            type="button"
+                            aria-describedby="workbook-format workbook-requirements"
+                            onClick={openFilePicker}
+                            ref={uploadButton}
+                        >
+                            Choose workbook
+                        </button>
+                        <p id="workbook-format" className="workbook-format">Excel workbook (.xlsx)</p>
+                    </div>
+                    <div id="workbook-requirements" className="workbook-requirements">
+                        <div>
+                            <strong>Required columns</strong>
+                            <p>Include at least one holding.</p>
+                        </div>
+                        <div className="workbook-columns">
+                            <code>ATIVO</code>
+                            <code>PATRIMÔNIO ATUAL</code>
+                        </div>
+                    </div>
                 </section>
             )}
             <Status id="importStatus" className="import-status" status={importStatus} />
+            {!hasPortfolio && <p className="setup-privacy">Your workbook is read locally in this browser.</p>}
 
             {hasPortfolio && (
                 <section id="inputs" className="panel">

@@ -152,9 +152,11 @@ export function calculatePlan(
     if (unmappedCount) {
         issues.push(`${unmappedCount} holding(s) need classification; crypto must be BTC or ETH. Review holdings above.`);
     }
-    if (![rate, bitcoinCap, etherCap].every(value => Number.isFinite(value) && value > 0)
-        || !Number.isFinite(contributionAmount) || contributionAmount < 0 || contribution === '') {
-        issues.push('Enter positive exchange rate and market caps, and a non-negative contribution.');
+    if (![rate, bitcoinCap, etherCap].every(value => Number.isFinite(value) && value > 0)) {
+        issues.push('The plan needs a positive exchange rate and both market caps.');
+    }
+    if (!Number.isFinite(contributionAmount) || contributionAmount < 0 || contribution === '') {
+        issues.push('Enter a non-negative contribution.');
     }
     if (!(projectedTotal > 0)) issues.push('Portfolio plus contribution must be positive.');
     if (issues.length) return { issues, plan: null };

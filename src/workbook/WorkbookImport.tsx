@@ -93,7 +93,7 @@ export function WorkbookImport({ hasPortfolio, uploadButtonRef, onImport }: Work
                 <section id="setup" className="panel setup" aria-labelledby="setup-title">
                     <div className="setup-intro">
                         <h2 id="setup-title">Import your portfolio</h2>
-                        <p>Add your holdings to see your current allocation and build a monthly purchase plan.</p>
+                        <p>Add your holdings to see your allocation and build a monthly purchase plan. Market data refreshes automatically.</p>
                     </div>
                     <div
                         className={draggingWorkbook ? 'workbook-dropzone is-dragging' : 'workbook-dropzone'}

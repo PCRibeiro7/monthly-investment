@@ -4,10 +4,10 @@ import type { Currency, GroupId, Holding, HoldingOverrides } from './holdings';
 import type { PortfolioInputs } from './calculatePlan';
 import { Status } from '../components/Status';
 import type { StatusMessage } from '../components/Status';
+import type { MarketData } from './market';
 import type { PortfolioState } from './storage';
 
-const inputFields = [
-    { name: 'contribution', id: 'cash', label: 'Monthly contribution (BRL)', min: 0, step: 100 },
+const marketFields = [
     { name: 'exchangeRate', id: 'fx', label: 'USD / BRL', min: 0.0001, step: 0.0001 },
     { name: 'bitcoinMarketCap', id: 'bc', label: 'BTC market cap (USD billions)', min: 0.001, step: 0.01 },
     { name: 'etherMarketCap', id: 'ec', label: 'ETH market cap (USD billions)', min: 0.001, step: 0.01 }
@@ -15,6 +15,7 @@ const inputFields = [
 
 const currencies: Currency[] = ['BRL', 'USD'];
 const equity = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const marketValue = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 });
 const groupOptions = [
     { id: GROUP.UNMAPPED, label: 'Unmapped' },
     ...categories,
@@ -79,7 +80,7 @@ interface PortfolioEditorProps {
     portfolio: PortfolioState;
     issues: string[];
     cashInputRef: Ref<HTMLInputElement>;
-    marketStatus: StatusMessage | null;
+    marketData: MarketData | null;
     refreshing: boolean;
     onInputChange: (field: keyof PortfolioInputs, value: string) => void;
     onHoldingChange: (index: number, overrides: HoldingOverrides) => void;
@@ -91,46 +92,111 @@ export function PortfolioEditor({
     portfolio,
     issues,
     cashInputRef,
-    marketStatus,
+    marketData,
     refreshing,
     onInputChange,
     onHoldingChange,
     onMarketRefresh,
     onClear
 }: PortfolioEditorProps) {
-    const { rows, source, inputs, marketSource } = portfolio;
+    const { rows, source, inputs } = portfolio;
+    const unavailableFields = !refreshing && marketData
+        ? marketFields.filter(({ name }) => marketData.inputs[name] === undefined)
+        : [];
+    const refreshFailed = unavailableFields.length > 0;
+
+    let marketStatus: StatusMessage | null = null;
+    if (refreshing) {
+        marketStatus = { message: 'Refreshing market data…' };
+    } else if (refreshFailed) {
+        marketStatus = {
+            message: unavailableFields.length === marketFields.length
+                ? 'Market data is unavailable.'
+                : 'Some market data is unavailable.',
+            type: 'error'
+        };
+    } else if (marketData) {
+        marketStatus = { message: `Market data updated. ${marketData.source}`, type: 'ok' };
+    }
 
     return (
         <section id="inputs" className="panel">
-            <div className="eyebrow">01 · Inputs</div>
-            <h2>Portfolio &amp; market data</h2>
-            <p id="source">{source}</p>
-            <div className="grid">
-                {inputFields.map(({ name, id, label, min, step }) => (
-                    <div key={id}>
-                        <label htmlFor={id}>{label}</label>
-                        <input
-                            id={id}
-                            type="number"
-                            min={min}
-                            step={step}
-                            ref={name === 'contribution' ? cashInputRef : undefined}
-                            value={inputs[name]}
-                            onChange={event => onInputChange(name, event.currentTarget.value)}
-                        />
-                    </div>
-                ))}
-            </div>
-            <div className="actions">
-                <button id="refresh" className="primary" type="button" disabled={refreshing} onClick={onMarketRefresh}>
-                    Refresh market data
-                </button>
+            <div className="portfolio-heading">
+                <div>
+                    <h2>Portfolio settings</h2>
+                    <p id="source">{source}</p>
+                </div>
                 <button id="clear" type="button" onClick={onClear}>Clear portfolio</button>
-                <span id="marketSource" className="small">{marketSource}</span>
             </div>
-            <Status id="status" status={marketStatus} />
-            {issues.length > 0 && <div id="problem" className="warn">{issues.join(' ')}</div>}
+            <div className="contribution-input">
+                <label htmlFor="cash">Monthly contribution (BRL)</label>
+                <input
+                    id="cash"
+                    type="number"
+                    min={0}
+                    step={100}
+                    ref={cashInputRef}
+                    value={inputs.contribution}
+                    onChange={event => onInputChange('contribution', event.currentTarget.value)}
+                />
+            </div>
+            <section className="market-data" aria-labelledby="market-heading">
+                <div className="market-heading">
+                    <div>
+                        <h3 id="market-heading">Market data</h3>
+                        <Status id="status" status={marketStatus} />
+                    </div>
+                    <button
+                        id="refresh"
+                        className={refreshFailed ? 'primary' : undefined}
+                        type="button"
+                        disabled={refreshing}
+                        onClick={onMarketRefresh}
+                    >
+                        {refreshFailed ? 'Retry refresh' : 'Refresh market data'}
+                    </button>
+                </div>
+                <dl className="market-values">
+                    {marketFields.map(field => {
+                        const value = Number(inputs[field.name]);
+                        const hasValue = Number.isFinite(value) && value > 0;
+                        return (
+                            <div key={field.id}>
+                                <dt>{field.label}</dt>
+                                <dd>
+                                    <span>{hasValue ? marketValue.format(value) : '—'}</span>
+                                    {unavailableFields.includes(field) && (
+                                        <small>{hasValue ? 'Fallback value' : 'Unavailable'}</small>
+                                    )}
+                                </dd>
+                            </div>
+                        );
+                    })}
+                </dl>
+                {refreshFailed && (
+                    <details className="market-fallback">
+                        <summary>Enter unavailable values manually</summary>
+                        <p className="small">Manual values are used until a refresh succeeds.</p>
+                        <div className="market-fields">
+                            {unavailableFields.map(({ name, id, label, min, step }) => (
+                                <div key={id}>
+                                    <label htmlFor={id}>{label}</label>
+                                    <input
+                                        id={id}
+                                        type="number"
+                                        min={min}
+                                        step={step}
+                                        value={inputs[name]}
+                                        onChange={event => onInputChange(name, event.currentTarget.value)}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </details>
+                )}
+            </section>
             <HoldingsReview rows={rows} onChange={onHoldingChange} />
+            {issues.length > 0 && <div id="problem" className="warn">{issues.join(' ')}</div>}
         </section>
     );
 }

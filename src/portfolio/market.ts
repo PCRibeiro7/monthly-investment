@@ -15,8 +15,8 @@ interface ExchangeRates {
     date?: string;
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-    const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
+    const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) });
     if (!response.ok) throw Error('HTTP ' + response.status);
     return response.json();
 }
@@ -25,37 +25,35 @@ function isPositive(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
-export async function refreshMarketData() {
+export interface MarketData {
+    inputs: Partial<MarketInputs>;
+    source: string;
+}
+
+export async function refreshMarketData(signal: AbortSignal): Promise<MarketData> {
     const [capsResponse, ratesResponse] = await Promise.allSettled([
-        fetchJson<MarketCaps>(COINGECKO_URL),
-        fetchJson<ExchangeRates>(FRANKFURTER_URL)
+        fetchJson<MarketCaps>(COINGECKO_URL, signal),
+        fetchJson<ExchangeRates>(FRANKFURTER_URL, signal)
     ]);
     const inputs: Partial<MarketInputs> = {};
-    const messages: string[] = [];
+    const sources: string[] = [];
 
     const marketCaps = capsResponse.status === 'fulfilled' ? capsResponse.value : undefined;
     const bitcoinCap = marketCaps?.bitcoin?.usd_market_cap;
     const etherCap = marketCaps?.ethereum?.usd_market_cap;
-    if (isPositive(bitcoinCap) && isPositive(etherCap)) {
-        inputs.bitcoinMarketCap = (bitcoinCap / DOLLARS_PER_BILLION).toFixed(4);
-        inputs.etherMarketCap = (etherCap / DOLLARS_PER_BILLION).toFixed(4);
-        messages.push('CoinGecko caps: ' + new Date().toLocaleString());
-    } else {
-        messages.push('CoinGecko unavailable; caps unchanged.');
+    if (isPositive(bitcoinCap)) inputs.bitcoinMarketCap = (bitcoinCap / DOLLARS_PER_BILLION).toFixed(4);
+    if (isPositive(etherCap)) inputs.etherMarketCap = (etherCap / DOLLARS_PER_BILLION).toFixed(4);
+    if (inputs.bitcoinMarketCap || inputs.etherMarketCap) {
+        sources.push('CoinGecko caps ' + new Date().toLocaleString());
     }
 
     const exchangeRates = ratesResponse.status === 'fulfilled' ? ratesResponse.value : undefined;
     const exchangeRate = exchangeRates?.rates?.BRL;
     if (isPositive(exchangeRate)) {
         inputs.exchangeRate = String(exchangeRate);
-        messages.push(exchangeRates?.date ? 'Frankfurter FX: ' + exchangeRates.date : 'Frankfurter FX');
-    } else {
-        messages.push('FX unavailable; rate unchanged.');
+        const date = exchangeRates?.date;
+        sources.push(typeof date === 'string' && date ? 'Frankfurter FX ' + date : 'Frankfurter FX');
     }
 
-    return {
-        inputs,
-        message: messages.join(' · '),
-        requestFailed: capsResponse.status === 'rejected' || ratesResponse.status === 'rejected'
-    };
+    return { inputs, source: sources.join(' · ') };
 }

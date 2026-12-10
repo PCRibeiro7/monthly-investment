@@ -15,7 +15,7 @@ export function App() {
         portfolio,
         hasPortfolio,
         importStatus,
-        marketStatus,
+        marketData,
         refreshing,
         updateInput,
         updateHolding,
@@ -24,7 +24,7 @@ export function App() {
         clearPortfolio
     } = usePortfolio(focusContributionAfterImport);
     const { rows, inputs } = portfolio;
-    const { issues, plan } = hasPortfolio ? calculatePlan(rows, inputs) : { issues: [], plan: null };
+    const { issues, plan } = hasPortfolio && !refreshing ? calculatePlan(rows, inputs) : { issues: [], plan: null };
 
     useEffect(() => {
         if (focusAfterPortfolioChange.current === 'cash') cashInput.current?.focus();
@@ -53,7 +53,7 @@ export function App() {
                     portfolio={portfolio}
                     issues={issues}
                     cashInputRef={cashInput}
-                    marketStatus={marketStatus}
+                    marketData={marketData}
                     refreshing={refreshing}
                     onInputChange={updateInput}
                     onHoldingChange={updateHolding}
@@ -67,9 +67,9 @@ export function App() {
             {hasPortfolio && (
                 <p id="method" className="footer">Method: minimize squared percentage-point deviations across the five asset
                     classes, then minimize the BTC/ETH ratio deviation within the crypto contribution. No sales. Prices are
-                    from your uploaded export; FX and market caps are editable. No brokerage fees or taxes are included.
-                    The app does not upload your spreadsheet. Market refresh sends only public-data requests to CoinGecko
-                    and Frankfurter. Purchases are amounts, not executed trades.</p>
+                    from your uploaded export. The app refreshes crypto market caps from CoinGecko and the USD/BRL
+                    exchange rate from Frankfurter using public data. Your workbook stays in your browser. The plan
+                    shows purchase amounts before fees and taxes.</p>
             )}
         </main>
     );

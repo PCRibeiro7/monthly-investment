@@ -10,21 +10,19 @@ export interface PortfolioState {
     rows: Holding[];
     source: string;
     inputs: PortfolioInputs;
-    marketSource: string;
 }
 
 const defaultInputs: PortfolioInputs = {
     contribution: '1000',
-    exchangeRate: '5.50',
-    bitcoinMarketCap: '1000',
-    etherMarketCap: '200'
+    exchangeRate: '',
+    bitcoinMarketCap: '',
+    etherMarketCap: ''
 };
 
 export const emptyPortfolio: PortfolioState = {
     rows: [],
     source: '',
-    inputs: defaultInputs,
-    marketSource: 'Default market assumptions. Refresh or edit before investing.'
+    inputs: defaultInputs
 };
 
 function isHolding(value: unknown): value is Holding {
@@ -49,7 +47,7 @@ export function readPortfolio(): PortfolioState {
         const saved: unknown = JSON.parse(raw);
         if (!saved || typeof saved !== 'object') return emptyPortfolio;
 
-        const { rows, source, marketSource, cash, fx, bc, ec } = saved as Record<string, unknown>;
+        const { rows, source, cash, fx, bc, ec } = saved as Record<string, unknown>;
         if (source === LEGACY_EXAMPLE_SOURCE || !Array.isArray(rows) || !rows.length || !rows.every(isHolding)) {
             return emptyPortfolio;
         }
@@ -62,20 +60,17 @@ export function readPortfolio(): PortfolioState {
                 exchangeRate: readInput(fx, defaultInputs.exchangeRate),
                 bitcoinMarketCap: readInput(bc, defaultInputs.bitcoinMarketCap),
                 etherMarketCap: readInput(ec, defaultInputs.etherMarketCap)
-            },
-            marketSource: typeof marketSource === 'string' && marketSource
-                ? marketSource
-                : 'Saved market assumptions; refresh before investing.'
+            }
         };
     } catch {
         return emptyPortfolio;
     }
 }
 
-export function savePortfolio({ rows, source, inputs, marketSource }: PortfolioState) {
+export function savePortfolio({ rows, source, inputs }: PortfolioState) {
     const { contribution, exchangeRate, bitcoinMarketCap, etherMarketCap } = inputs;
     // Preserve the v1 storage keys for existing portfolios.
-    const saved = { rows, source, cash: contribution, fx: exchangeRate, bc: bitcoinMarketCap, ec: etherMarketCap, marketSource };
+    const saved = { rows, source, cash: contribution, fx: exchangeRate, bc: bitcoinMarketCap, ec: etherMarketCap };
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {

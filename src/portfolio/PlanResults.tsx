@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { Order, Plan } from './calculatePlan';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -143,6 +143,34 @@ function CryptoDistribution({ coins, currentTotal, projectedTotal, currentShare,
     );
 }
 
+const visibleTickerCount = 4;
+
+function AllocationHoldings({ label, tickers }: Pick<Plan['allocations'][number], 'label' | 'tickers'>) {
+    const [expanded, setExpanded] = useState(false);
+    const names = [...tickers].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const remaining = names.length - visibleTickerCount;
+    const toggleLabel = expanded ? 'Show less' : `+${remaining} more`;
+
+    return (
+        <div className="allocation-holdings small">
+            {!names.length && 'No holdings'}
+            {(expanded ? names : names.slice(0, visibleTickerCount)).map(ticker => (
+                <span key={ticker}>{ticker}</span>
+            ))}
+            {remaining > 0 && (
+                <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={`${toggleLabel} (${label} holdings)`}
+                    onClick={() => setExpanded(!expanded)}
+                >
+                    {toggleLabel}
+                </button>
+            )}
+        </div>
+    );
+}
+
 const allocationBars = [
     { label: 'Current', key: 'currentShare' },
     { label: 'Projected', key: 'projectedShare' },
@@ -164,7 +192,7 @@ function PortfolioAllocation({ allocations, currentTotal, projectedTotal }: Pick
                 <table>
                     <thead>
                         <tr>
-                            <th>Category</th>
+                            <th>Category / holdings</th>
                             <th>Current value</th>
                             <th>Current</th>
                             <th>Buy</th>
@@ -174,11 +202,14 @@ function PortfolioAllocation({ allocations, currentTotal, projectedTotal }: Pick
                         </tr>
                     </thead>
                     <tbody id="allocation">
-                        {shares.map(({ id, label, color, value, buy, target, currentShare, projectedShare }) => {
+                        {shares.map(({ id, label, color, tickers, value, buy, target, currentShare, projectedShare }) => {
                             const gap = (projectedShare - target) * 100;
                             return (
                                 <tr key={id}>
-                                    <td><Dot color={color} />{label}</td>
+                                    <td>
+                                        <Dot color={color} />{label}
+                                        <AllocationHoldings label={label} tickers={tickers} />
+                                    </td>
                                     <td>{money.format(value)}</td>
                                     <td>{percent(currentShare)}</td>
                                     <td>{money.format(buy)}</td>

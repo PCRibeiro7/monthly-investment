@@ -535,6 +535,40 @@ tr:last-child td {
     font-size: 13px
 }
 
+#allocation td {
+    vertical-align: top;
+}
+
+#allocation td:first-child {
+    width: 30%;
+}
+
+.allocation-holdings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 5px 0 0 18px;
+    max-width: min(280px, 70vw);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.allocation-holdings span,
+.allocation-holdings button {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--bg);
+    color: #405669;
+    font-weight: 600;
+}
+
+.allocation-holdings button {
+    min-height: 24px;
+    border: 0;
+    background: #e7f3ee;
+    color: #125651;
+}
+
 .warn {
     padding: 12px;
     background: #fff4e0;

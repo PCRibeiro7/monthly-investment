@@ -11,7 +11,7 @@ export interface PortfolioInputs extends MarketInputs {
     contribution: string;
 }
 
-type Allocation = (typeof categories)[number] & { value: number };
+type Allocation = (typeof categories)[number] & { value: number; tickers: Set<string> };
 type FundedAllocation = Allocation & { buy: number };
 
 export interface Order {
@@ -45,12 +45,12 @@ export function roundMoney(amount: number) {
 }
 
 function summarizeHoldings(holdings: Holding[], exchangeRate: number) {
-    const allocations: Allocation[] = categories.map(category => ({ ...category, value: 0 }));
+    const allocations: Allocation[] = categories.map(category => ({ ...category, value: 0, tickers: new Set<string>() }));
     const byGroup = new Map<GroupId, Allocation>(allocations.map(allocation => [allocation.id, allocation]));
     const crypto = { BTC: 0, ETH: 0 };
     let unmappedCount = 0;
 
-    for (const { group, coin, currency, value } of holdings) {
+    for (const { ticker, group, coin, currency, value } of holdings) {
         const isCrypto = group === GROUP.CRYPTO;
         const hasKnownCoin = coin === 'BTC' || coin === 'ETH';
         if (group < 0 || (isCrypto && !hasKnownCoin)) {
@@ -61,6 +61,7 @@ function summarizeHoldings(holdings: Holding[], exchangeRate: number) {
 
         const valueInBrl = value * (currency === 'USD' ? exchangeRate : 1);
         allocation.value += valueInBrl;
+        allocation.tickers.add(ticker);
         if (isCrypto && hasKnownCoin) {
             crypto[coin] += valueInBrl;
         }

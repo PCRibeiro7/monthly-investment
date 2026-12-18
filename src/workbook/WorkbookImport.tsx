@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent as ReactDragEvent, Ref } from 'react';
+import { ChevronDown, Download, FileSpreadsheet, LockKeyhole, Table2, Trash2, Upload } from 'lucide-react';
+import workbook from '../assets/workbook.svg';
+import { Status } from '../components/Status';
+import type { StatusMessage } from '../components/Status';
 
 interface WorkbookImportProps {
-    hasPortfolio: boolean;
+    source: string | null;
     uploadButtonRef: Ref<HTMLButtonElement>;
     onImport: (files: FileList) => Promise<void>;
+    onClear: () => void;
+    status: StatusMessage | null;
 }
 
-export function WorkbookImport({ hasPortfolio, uploadButtonRef, onImport }: WorkbookImportProps) {
+export function WorkbookImport({ source, uploadButtonRef, onImport, onClear, status }: WorkbookImportProps) {
     const fileInput = useRef<HTMLInputElement>(null);
+    const clearDialog = useRef<HTMLDialogElement>(null);
+    const hasPortfolio = source !== null;
     const [draggingWorkbook, setDraggingWorkbook] = useState(false);
+    const [showFormat, setShowFormat] = useState(false);
     const dragDepth = useRef(0);
 
     useEffect(() => {
-        if (hasPortfolio) return;
-
         function preventFileNavigation(event: DragEvent) {
             if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
         }
@@ -25,7 +32,7 @@ export function WorkbookImport({ hasPortfolio, uploadButtonRef, onImport }: Work
             window.removeEventListener('dragover', preventFileNavigation);
             window.removeEventListener('drop', preventFileNavigation);
         };
-    }, [hasPortfolio]);
+    }, []);
 
     function selectWorkbook(event: ChangeEvent<HTMLInputElement>) {
         const input = event.currentTarget;
@@ -69,65 +76,76 @@ export function WorkbookImport({ hasPortfolio, uploadButtonRef, onImport }: Work
 
     return (
         <>
-            <header>
-                {hasPortfolio ? (
-                    <>
-                        <div>
-                            <div className="eyebrow">Personal investing tool</div>
-                            <h1>Portfolio Rebalancer</h1>
-                            <p>Monthly contributions · Buy-only optimization</p>
-                        </div>
-                        <button id="replace" className="primary" type="button" onClick={openFilePicker}>
-                            Upload updated XLSX
-                        </button>
-                    </>
-                ) : (
-                    <div className="setup-brand">
-                        <span className="setup-brand-mark" aria-hidden="true"><span /></span>
-                        <h1>Portfolio Rebalancer</h1>
-                    </div>
-                )}
-            </header>
             <input id="file" type="file" accept=".xlsx" hidden ref={fileInput} onChange={selectWorkbook} />
-            {!hasPortfolio && (
-                <section id="setup" className="panel setup" aria-labelledby="setup-title">
-                    <div className="setup-intro">
-                        <h2 id="setup-title">Import your portfolio</h2>
-                        <p>Add your holdings to see your allocation and build a monthly purchase plan. Market data refreshes automatically.</p>
+            {hasPortfolio ? (
+                <div className="plan-heading">
+                    <div>
+                        <h1>Monthly plan</h1>
+                        <p id="source"><FileSpreadsheet size={16} />{source || 'Saved portfolio'}</p>
                     </div>
-                    <div
-                        className={draggingWorkbook ? 'workbook-dropzone is-dragging' : 'workbook-dropzone'}
-                        onDragEnter={enterDropzone}
-                        onDragOver={allowWorkbookDrop}
-                        onDragLeave={leaveDropzone}
-                        onDrop={dropWorkbook}
-                    >
-                        <span className="workbook-icon" aria-hidden="true" />
-                        <p className="workbook-dropzone-title">
-                            {draggingWorkbook ? 'Release to import your workbook' : 'Drop your Excel workbook here'}
-                        </p>
-                        <button
-                            id="upload"
-                            className="primary"
-                            type="button"
-                            aria-describedby="workbook-format workbook-requirements"
-                            onClick={openFilePicker}
-                            ref={uploadButtonRef}
-                        >
-                            Choose workbook
+                    <div className="actions">
+                        <button id="replace" type="button" onClick={openFilePicker}>
+                            <Upload size={16} /> Replace workbook
                         </button>
-                        <p id="workbook-format" className="workbook-format">Excel workbook (.xlsx)</p>
+                        <button id="clear" className="icon-button" type="button" aria-label="Clear portfolio" title="Clear portfolio"
+                            aria-haspopup="dialog" onClick={() => clearDialog.current?.showModal()}>
+                            <Trash2 size={17} />
+                        </button>
                     </div>
-                    <div id="workbook-requirements" className="workbook-requirements">
-                        <div>
-                            <strong>Required columns</strong>
-                            <p>Include at least one holding.</p>
+                    <dialog ref={clearDialog} aria-labelledby="clear-title" aria-describedby="clear-info">
+                        <h2 id="clear-title">Clear this portfolio?</h2>
+                        <p id="clear-info">This removes the holdings and settings saved in this browser. Your original Excel file stays unchanged.</p>
+                        <div className="actions">
+                            <button type="button" onClick={() => clearDialog.current?.close()}>Cancel</button>
+                            <button type="button" className="danger" onClick={onClear}>Clear portfolio</button>
                         </div>
-                        <div className="workbook-columns">
-                            <code>ATIVO</code>
-                            <code>PATRIMÔNIO ATUAL</code>
+                    </dialog>
+                </div>
+            ) : (
+                <section id="setup" aria-labelledby="setup-title">
+                    <h1 id="setup-title">Import your portfolio</h1>
+                    <p className="intro">Turn your current holdings into a monthly purchase plan.</p>
+                    <div className="panel import-panel">
+                        <div
+                            className={draggingWorkbook ? 'workbook-dropzone is-dragging' : 'workbook-dropzone'}
+                            onDragEnter={enterDropzone}
+                            onDragOver={allowWorkbookDrop}
+                            onDragLeave={leaveDropzone}
+                            onDrop={dropWorkbook}
+                        >
+                            <img src={workbook} width="122" height="94" alt="" draggable="false" />
+                            <h2>{draggingWorkbook ? 'Release to import your workbook' : 'Drop your Excel workbook here'}</h2>
+                            <p id="workbook-format">Supports .xlsx files</p>
+                            <button
+                                id="upload"
+                                className="primary"
+                                type="button"
+                                aria-describedby="workbook-format workbook-requirements"
+                                onClick={openFilePicker}
+                                ref={uploadButtonRef}
+                            >
+                                <Upload size={18} /> Choose workbook
+                            </button>
+                        </div>
+                        <Status id="importStatus" className="import-status" status={status} />
+                        <div className="workbook-tools">
+                            <button type="button" className="text-button" aria-expanded={showFormat}
+                                aria-controls="workbook-requirements" onClick={() => setShowFormat(!showFormat)}>
+                                <Table2 size={17} /> Workbook format <ChevronDown size={15} className="chevron" />
+                            </button>
+                            <a download href={import.meta.env.BASE_URL + 'portfolio-template.xlsx'}>
+                                <Download size={16} /> Download template
+                            </a>
+                        </div>
+                        <div id="workbook-requirements" hidden={!showFormat}>
+                            <p>Use these two column names and add at least one holding. Enter the total value of each holding as a number.</p>
+                            <table aria-label="Example workbook">
+                                <thead><tr><th>ATIVO</th><th>PATRIMÔNIO ATUAL</th></tr></thead>
+                                <tbody><tr><td>BRAX11</td><td>2.500,00</td></tr></tbody>
+                            </table>
                         </div>
                     </div>
+                    <p className="setup-privacy"><LockKeyhole size={15} /> Your workbook stays in this browser.</p>
                 </section>
             )}
         </>

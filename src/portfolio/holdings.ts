@@ -9,11 +9,11 @@ export const GROUP = {
     EXCLUDED: 5
 } as const;
 export const categories = [
-    { id: GROUP.BRAZIL, label: 'Stock BR', target: .20, color: '#65778a', asset: 'BRAX11' },
-    { id: GROUP.CRYPTO, label: 'Criptomoedas', target: .05, color: '#d38a22' },
-    { id: GROUP.SMALL_CAP_EX_US, label: 'Small Cap Value Ex-US', target: .15, color: '#087b76', asset: 'AVDV' },
-    { id: GROUP.SMALL_CAP_US, label: 'Small Cap Value US', target: .15, color: '#8766c2', asset: 'VBR' },
-    { id: GROUP.GLOBAL, label: 'Mercado Global', target: .45, color: '#3778ce', asset: 'TUDO11' }
+    { id: GROUP.BRAZIL, label: 'Stock BR', target: .20, color: '#367462', asset: 'BRAX11' },
+    { id: GROUP.CRYPTO, label: 'Criptomoedas', target: .05, color: '#d99037' },
+    { id: GROUP.SMALL_CAP_EX_US, label: 'Small Cap Value Ex-US', target: .15, color: '#75b7a5', asset: 'AVDV' },
+    { id: GROUP.SMALL_CAP_US, label: 'Small Cap Value US', target: .15, color: '#9a86b3', asset: 'VBR' },
+    { id: GROUP.GLOBAL, label: 'Mercado Global', target: .45, color: '#5785ac', asset: 'TUDO11' }
 ] as const;
 
 export type GroupId = (typeof GROUP)[keyof typeof GROUP];
@@ -33,6 +33,10 @@ export interface Holding extends HoldingInput {
 }
 
 export type HoldingOverrides = Partial<Pick<Holding, 'currency' | 'group'>>;
+
+export function needsClassification({ group, coin }: Holding) {
+    return group === GROUP.UNMAPPED || (group === GROUP.CRYPTO && !coin);
+}
 
 export function normalizeLabel(label: unknown) {
     return String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();

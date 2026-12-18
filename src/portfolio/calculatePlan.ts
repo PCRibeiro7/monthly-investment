@@ -1,4 +1,4 @@
-import { categories, GROUP } from './holdings';
+import { categories, GROUP, needsClassification } from './holdings';
 import type { Coin, GroupId, Holding } from './holdings';
 
 export interface MarketInputs {
@@ -50,19 +50,17 @@ function summarizeHoldings(holdings: Holding[], exchangeRate: number) {
     const crypto = { BTC: 0, ETH: 0 };
     let unmappedCount = 0;
 
-    for (const { ticker, group, coin, currency, value } of holdings) {
+    for (const holding of holdings) {
+        const { ticker, group, coin, currency, value } = holding;
         const isCrypto = group === GROUP.CRYPTO;
-        const hasKnownCoin = coin === 'BTC' || coin === 'ETH';
-        if (group < 0 || (isCrypto && !hasKnownCoin)) {
-            unmappedCount++;
-        }
+        if (needsClassification(holding)) unmappedCount++;
         const allocation = byGroup.get(group);
         if (!allocation) continue;
 
         const valueInBrl = value * (currency === 'USD' ? exchangeRate : 1);
         allocation.value += valueInBrl;
         allocation.tickers.add(ticker);
-        if (isCrypto && hasKnownCoin) {
+        if (isCrypto && coin) {
             crypto[coin] += valueInBrl;
         }
     }
@@ -151,15 +149,15 @@ export function calculatePlan(
     const issues: string[] = [];
 
     if (unmappedCount) {
-        issues.push(`${unmappedCount} holding(s) need classification; crypto must be BTC or ETH. Review holdings above.`);
+        issues.push(`Select a category or exclude ${unmappedCount === 1 ? 'the highlighted holding' : 'the highlighted holdings'}. Only BTC and ETH can be classified as crypto.`);
     }
     if (![rate, bitcoinCap, etherCap].every(value => Number.isFinite(value) && value > 0)) {
-        issues.push('The plan needs a positive exchange rate and both market caps.');
+        issues.push('Refresh market data or enter positive values for the exchange rate and both market caps.');
     }
     if (!Number.isFinite(contributionAmount) || contributionAmount < 0 || contribution === '') {
-        issues.push('Enter a non-negative contribution.');
+        issues.push('Enter a monthly contribution of R$ 0 or more.');
     }
-    if (!(projectedTotal > 0)) issues.push('Portfolio plus contribution must be positive.');
+    if (!issues.length && !(projectedTotal > 0)) issues.push('The portfolio and contribution must add up to more than R$ 0.');
     if (issues.length) return { issues, plan: null };
 
     const optimalBuys = allocateContribution(allocations, contributionAmount, projectedTotal);

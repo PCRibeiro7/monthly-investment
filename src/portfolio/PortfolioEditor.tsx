@@ -1,18 +1,19 @@
-import { useState } from 'react';
-import type { Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { ChartNoAxesCombined, ChevronDown, CircleAlert, Layers, Pencil, RefreshCw, Search } from 'lucide-react';
 import { roundMoney } from './calculatePlan';
-import { categories, GROUP } from './holdings';
+import { categories, GROUP, needsClassification } from './holdings';
 import type { Currency, GroupId, Holding, HoldingOverrides } from './holdings';
-import type { PortfolioInputs } from './calculatePlan';
+import type { Plan, PortfolioInputs } from './calculatePlan';
 import { Status } from '../components/Status';
 import type { StatusMessage } from '../components/Status';
 import type { MarketData } from './market';
 import type { PortfolioState } from './storage';
 
 const marketFields = [
-    { name: 'exchangeRate', id: 'fx', label: 'USD / BRL', min: 0.0001, step: 0.0001 },
-    { name: 'bitcoinMarketCap', id: 'bc', label: 'BTC market cap (USD billions)', min: 0.001, step: 0.01 },
-    { name: 'etherMarketCap', id: 'ec', label: 'ETH market cap (USD billions)', min: 0.001, step: 0.01 }
+    { name: 'exchangeRate', id: 'fx', label: 'USD / BRL' },
+    { name: 'bitcoinMarketCap', id: 'bc', label: 'BTC market cap (USD billions)' },
+    { name: 'etherMarketCap', id: 'ec', label: 'ETH market cap (USD billions)' }
 ] as const;
 
 const currencies: Currency[] = ['BRL', 'USD'];
@@ -29,13 +30,32 @@ function HoldingsReview({ rows, onChange }: {
     rows: Holding[];
     onChange: (index: number, overrides: HoldingOverrides) => void;
 }) {
+    const review = useRef<HTMLDetailsElement>(null);
+    const firstUnmapped = useRef<HTMLSelectElement>(null);
+    const pending = rows.filter(needsClassification);
+
+    useEffect(() => {
+        if (pending.length && review.current) review.current.open = true;
+    }, [pending.length]);
+
     return (
-        <details id="review">
-            <summary>Review imported holdings and classification (<span id="count">{rows.length}</span>)</summary>
-            <p className="small">The export's current equity values are used as-is; foreign stocks and ETFs are
-                converted from USD. Correct any unmapped or misclassified holdings before calculating.</p>
+        <details id="review" ref={review}>
+            <summary>
+                <Layers size={18} /> Review holdings <span id="count">{rows.length}</span>
+                {pending.length > 0 && <span className="pending">{pending.length} to classify</span>}
+                <ChevronDown className="chevron" size={18} />
+            </summary>
+            <div className="review-help">
+                <p className="small">Check each currency and category. USD values are converted to BRL.
+                    Choose Exclude to leave a holding out of the plan.</p>
+                {pending.length > 0 && (
+                    <button type="button" className="find-unmapped" onClick={() => firstUnmapped.current?.focus()}>
+                        <Search size={15} /> Find unclassified
+                    </button>
+                )}
+            </div>
             <div className="holdings">
-                <table>
+                <table aria-label="Imported holdings">
                     <thead>
                         <tr>
                             <th>Asset / source</th>
@@ -45,11 +65,11 @@ function HoldingsReview({ rows, onChange }: {
                         </tr>
                     </thead>
                     <tbody id="holdings">
-                        {rows.map(({ ticker, sheet, value, currency, group }, index) => {
-                            const displayTicker = ticker.length > 34 ? ticker.slice(0, 32) + '…' : ticker;
+                        {rows.map((row, index) => {
+                            const { ticker, sheet, value, currency, group, coin } = row;
                             return (
-                                <tr key={index}>
-                                    <td title={ticker}>{displayTicker} <span className="small">{sheet}</span></td>
+                                <tr key={index} className={needsClassification(row) ? 'unmapped' : undefined}>
+                                    <td>{ticker} <span className="small">{sheet}</span></td>
                                     <td>{equity.format(value)}</td>
                                     <td>
                                         <select
@@ -63,10 +83,14 @@ function HoldingsReview({ rows, onChange }: {
                                     <td>
                                         <select
                                             aria-label={`Category for ${ticker}`}
+                                            ref={row === pending[0] ? firstUnmapped : null}
+                                            aria-invalid={needsClassification(row)}
                                             value={group}
                                             onChange={event => onChange(index, { group: Number(event.currentTarget.value) as GroupId })}
                                         >
-                                            {groupOptions.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                                            {groupOptions.map(({ id, label }) => (
+                                                <option key={id} value={id} disabled={id === GROUP.CRYPTO && !coin}>{label}</option>
+                                            ))}
                                         </select>
                                     </td>
                                 </tr>
@@ -81,29 +105,34 @@ function HoldingsReview({ rows, onChange }: {
 
 interface PortfolioEditorProps {
     portfolio: PortfolioState;
+    plan: Plan | null;
     issues: string[];
-    cashInputRef: Ref<HTMLInputElement>;
+    cashInputRef: RefObject<HTMLInputElement | null>;
     marketData: MarketData | null;
     refreshing: boolean;
     onInputChange: (field: keyof PortfolioInputs, value: string) => void;
     onHoldingChange: (index: number, overrides: HoldingOverrides) => void;
     onMarketRefresh: () => Promise<void>;
-    onClear: () => void;
 }
 
 export function PortfolioEditor({
     portfolio,
+    plan,
     issues,
     cashInputRef,
     marketData,
     refreshing,
     onInputChange,
     onHoldingChange,
-    onMarketRefresh,
-    onClear
+    onMarketRefresh
 }: PortfolioEditorProps) {
     const [contributionDraft, setContributionDraft] = useState<string | null>(null);
-    const { rows, source, inputs } = portfolio;
+    const editing = contributionDraft !== null;
+    useLayoutEffect(() => {
+        if (editing) cashInputRef.current?.select();
+    }, [editing, cashInputRef]);
+
+    const { rows, inputs } = portfolio;
     const contribution = roundMoney(Number(inputs.contribution));
     const formattedContribution = inputs.contribution.trim() !== '' && Number.isFinite(contribution)
         ? money.format(contribution)
@@ -112,19 +141,23 @@ export function PortfolioEditor({
         ? marketFields.filter(({ name }) => marketData.inputs[name] === undefined)
         : [];
     const refreshFailed = unavailableFields.length > 0;
+    const missingValues = unavailableFields.some(({ name }) => !(Number(inputs[name]) > 0));
+    const market = useRef<HTMLDetailsElement>(null);
+
+    useEffect(() => {
+        if (missingValues && market.current) market.current.open = true;
+    }, [missingValues]);
 
     let marketStatus: StatusMessage | null = null;
     if (refreshing) {
-        marketStatus = { message: 'Refreshing market data…' };
+        marketStatus = { message: 'Refreshing…' };
     } else if (refreshFailed) {
         marketStatus = {
-            message: unavailableFields.length === marketFields.length
-                ? 'Market data is unavailable.'
-                : 'Some market data is unavailable.',
+            message: missingValues ? 'Values needed' : 'Using fallback values',
             type: 'error'
         };
     } else if (marketData) {
-        marketStatus = { message: `Market data updated. ${marketData.source}`, type: 'ok' };
+        marketStatus = { message: 'Updated', type: 'ok' };
     }
 
     function updateContribution(value: string) {
@@ -139,84 +172,84 @@ export function PortfolioEditor({
     }
 
     return (
-        <section id="inputs" className="panel">
-            <div className="portfolio-heading">
-                <div>
-                    <h2>Portfolio settings</h2>
-                    <p id="source">{source}</p>
+        <section id="inputs" className="panel" aria-label="Portfolio overview">
+            <div className="summary-grid" aria-busy={refreshing}>
+                <div className="metric">
+                    <span>Current portfolio</span>
+                    <strong id="total">{plan ? money.format(plan.currentTotal) : '—'}</strong>
                 </div>
-                <button id="clear" type="button" onClick={onClear}>Clear portfolio</button>
-            </div>
-            <div className="contribution-input">
-                <label htmlFor="cash">Monthly contribution (BRL)</label>
-                <input
-                    id="cash"
-                    type="text"
-                    inputMode="decimal"
-                    ref={cashInputRef}
-                    value={contributionDraft ?? formattedContribution}
-                    onFocus={() => setContributionDraft(inputs.contribution.replace('.', ','))}
-                    onBlur={() => setContributionDraft(null)}
-                    onChange={event => updateContribution(event.currentTarget.value)}
-                />
-            </div>
-            <section className="market-data" aria-labelledby="market-heading">
-                <div className="market-heading">
-                    <div>
-                        <h3 id="market-heading">Market data</h3>
-                        <Status id="status" status={marketStatus} />
+                <div className="metric contribution-input">
+                    <label htmlFor="cash">Monthly contribution (BRL)</label>
+                    <div className="cash-field">
+                        <input
+                            id="cash"
+                            type="text"
+                            inputMode="decimal"
+                            aria-invalid={!Number.isFinite(contribution) || contribution < 0 || !inputs.contribution}
+                            ref={cashInputRef}
+                            value={contributionDraft ?? formattedContribution}
+                            onFocus={() => setContributionDraft(inputs.contribution.replace('.', ','))}
+                            onBlur={() => setContributionDraft(null)}
+                            onChange={event => updateContribution(event.currentTarget.value)}
+                        />
+                        <Pencil size={16} />
                     </div>
-                    <button
-                        id="refresh"
-                        className={refreshFailed ? 'primary' : undefined}
-                        type="button"
-                        disabled={refreshing}
-                        onClick={onMarketRefresh}
-                    >
-                        {refreshFailed ? 'Retry refresh' : 'Refresh market data'}
-                    </button>
                 </div>
+                <div className="metric">
+                    <span>Projected portfolio</span>
+                    <strong id="projected" aria-live="polite">{plan ? money.format(plan.projectedTotal) : '—'}</strong>
+                </div>
+            </div>
+            {issues.length > 0 && (
+                <div id="problem" role="status" className="warn">
+                    <CircleAlert size={18} />
+                    <div>{issues.map(issue => <p key={issue}>{issue}</p>)}</div>
+                </div>
+            )}
+            <HoldingsReview key={portfolio.source} rows={rows} onChange={onHoldingChange} />
+            <details className="market-data" ref={market}>
+                <summary>
+                    <ChartNoAxesCombined size={18} /> Market data
+                    <Status id="status" status={marketStatus} />
+                    <ChevronDown className="chevron" size={18} />
+                </summary>
+                {refreshFailed && (
+                    <p className="market-fallback">Live data is unavailable for the editable fields. Manual values apply until the next successful refresh.</p>
+                )}
                 <dl className="market-values">
                     {marketFields.map(field => {
-                        const value = Number(inputs[field.name]);
+                        const { name, id, label } = field;
+                        const value = Number(inputs[name]);
                         const hasValue = Number.isFinite(value) && value > 0;
+                        const manual = unavailableFields.includes(field);
                         return (
-                            <div key={field.id}>
-                                <dt>{field.label}</dt>
+                            <div key={id} className={manual ? 'manual' : undefined}>
+                                <dt>{manual ? <label htmlFor={id}>{label}</label> : label}</dt>
                                 <dd>
-                                    <span>{hasValue ? marketValue.format(value) : '—'}</span>
-                                    {unavailableFields.includes(field) && (
-                                        <small>{hasValue ? 'Fallback value' : 'Unavailable'}</small>
-                                    )}
+                                    {manual ? (
+                                        <input
+                                            id={id}
+                                            type="number"
+                                            inputMode="decimal"
+                                            min="0"
+                                            step="any"
+                                            aria-invalid={!hasValue}
+                                            value={inputs[name]}
+                                            onChange={event => onInputChange(name, event.currentTarget.value)}
+                                        />
+                                    ) : hasValue ? marketValue.format(value) : '—'}
                                 </dd>
                             </div>
                         );
                     })}
                 </dl>
-                {refreshFailed && (
-                    <details className="market-fallback">
-                        <summary>Enter unavailable values manually</summary>
-                        <p className="small">Manual values are used until a refresh succeeds.</p>
-                        <div className="market-fields">
-                            {unavailableFields.map(({ name, id, label, min, step }) => (
-                                <div key={id}>
-                                    <label htmlFor={id}>{label}</label>
-                                    <input
-                                        id={id}
-                                        type="number"
-                                        min={min}
-                                        step={step}
-                                        value={inputs[name]}
-                                        onChange={event => onInputChange(name, event.currentTarget.value)}
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                    </details>
-                )}
-            </section>
-            <HoldingsReview rows={rows} onChange={onHoldingChange} />
-            {issues.length > 0 && <div id="problem" className="warn">{issues.join(' ')}</div>}
+                <div className="market-actions">
+                    <p className="small">{marketData?.source}</p>
+                    <button id="refresh" type="button" disabled={refreshing} onClick={onMarketRefresh}>
+                        <RefreshCw size={15} /> {refreshFailed ? 'Retry refresh' : 'Refresh market data'}
+                    </button>
+                </div>
+            </details>
         </section>
     );
 }

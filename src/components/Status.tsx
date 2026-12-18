@@ -6,8 +6,8 @@ export function Status({ id, status, className = '' }: {
     className?: string;
 }) {
     return (
-        <div id={id} className={`status small ${className} ${status?.type ?? ''}`} role="status">
+        <span id={id} className={`status small ${className} ${status?.type ?? ''}`} role="status">
             {status?.message}
-        </div>
+        </span>
     );
 }

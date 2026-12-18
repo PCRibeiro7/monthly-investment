@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { PlanResults } from './portfolio/PlanResults';
 import { calculatePlan } from './portfolio/calculatePlan';
 import { PortfolioEditor } from './portfolio/PortfolioEditor';
+import { AppHeader } from './components/AppHeader';
 import { Status } from './components/Status';
 import { usePortfolio } from './portfolio/usePortfolio';
 import { WorkbookImport } from './workbook/WorkbookImport';
@@ -43,34 +44,41 @@ export function App() {
     }
 
     return (
-        <main className={hasPortfolio ? undefined : 'import-screen'}>
-            <WorkbookImport hasPortfolio={hasPortfolio} uploadButtonRef={uploadButton} onImport={importWorkbook} />
-            <Status id="importStatus" className="import-status" status={importStatus} />
-            {!hasPortfolio && <p className="setup-privacy">Your workbook is read locally in this browser.</p>}
-
-            {hasPortfolio && (
-                <PortfolioEditor
-                    portfolio={portfolio}
-                    issues={issues}
-                    cashInputRef={cashInput}
-                    marketData={marketData}
-                    refreshing={refreshing}
-                    onInputChange={updateInput}
-                    onHoldingChange={updateHolding}
-                    onMarketRefresh={refreshMarket}
+        <div className={hasPortfolio ? 'plan-screen' : 'import-screen'}>
+            <AppHeader />
+            <main>
+                <WorkbookImport
+                    source={hasPortfolio ? portfolio.source : null}
+                    uploadButtonRef={uploadButton}
+                    onImport={importWorkbook}
                     onClear={handleClearPortfolio}
+                    status={importStatus}
                 />
-            )}
-
-            {plan && <PlanResults plan={plan} />}
-
-            {hasPortfolio && (
-                <p id="method" className="footer">Method: minimize squared percentage-point deviations across the five asset
-                    classes, then minimize the BTC/ETH ratio deviation within the crypto contribution. No sales. Prices are
-                    from your uploaded export. The app refreshes crypto market caps from CoinGecko and the USD/BRL
-                    exchange rate from Frankfurter using public data. Your workbook stays in your browser. The plan
-                    shows purchase amounts before fees and taxes.</p>
-            )}
-        </main>
+                {hasPortfolio && (
+                    <>
+                        <Status id="importStatus" className="import-status" status={importStatus} />
+                        <PortfolioEditor
+                            portfolio={portfolio}
+                            plan={plan}
+                            issues={issues}
+                            cashInputRef={cashInput}
+                            marketData={marketData}
+                            refreshing={refreshing}
+                            onInputChange={updateInput}
+                            onHoldingChange={updateHolding}
+                            onMarketRefresh={refreshMarket}
+                        />
+                        {plan && <PlanResults plan={plan} />}
+                        <footer id="method">
+                            <h2>How the plan is calculated</h2>
+                            <p>Purchases minimize the sum of squared percentage-point gaps across five asset classes, without selling.
+                                The crypto portion then targets the BTC and ETH market-cap ratio. Amounts exclude fees and taxes.</p>
+                            <p>Holdings use your workbook values. CoinGecko provides market caps and Frankfurter provides the USD/BRL rate.
+                                Your workbook stays in this browser.</p>
+                        </footer>
+                    </>
+                )}
+            </main>
+        </div>
     );
 }

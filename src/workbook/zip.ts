@@ -19,7 +19,7 @@ function findDirectoryEnd(view: DataView) {
     for (let offset = firstOffset; offset >= lastOffset; offset--) {
         if (view.getUint32(offset, true) === DIRECTORY_END_SIGNATURE) return offset;
     }
-    throw Error('Not a valid XLSX ZIP archive.');
+    throw Error('Open the file in Excel and save a new copy as an .xlsx workbook.');
 }
 
 // Decompress entries on demand so only the parts read by the workbook parser are loaded.

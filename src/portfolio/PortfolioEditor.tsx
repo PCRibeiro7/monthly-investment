@@ -185,7 +185,8 @@ export function PortfolioEditor({
                             id="cash"
                             type="text"
                             inputMode="decimal"
-                            aria-invalid={!Number.isFinite(contribution) || contribution < 0 || !inputs.contribution}
+                            placeholder={money.format(0)}
+                            aria-invalid={!Number.isFinite(contribution) || contribution < 0}
                             ref={cashInputRef}
                             value={contributionDraft ?? formattedContribution}
                             onFocus={() => setContributionDraft(inputs.contribution.replace('.', ','))}

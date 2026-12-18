@@ -154,7 +154,7 @@ export function calculatePlan(
     if (![rate, bitcoinCap, etherCap].every(value => Number.isFinite(value) && value > 0)) {
         issues.push('Refresh market data or enter positive values for the exchange rate and both market caps.');
     }
-    if (!Number.isFinite(contributionAmount) || contributionAmount < 0 || contribution === '') {
+    if (!Number.isFinite(contributionAmount) || contributionAmount < 0) {
         issues.push('Enter a monthly contribution of R$ 0 or more.');
     }
     if (!issues.length && !(projectedTotal > 0)) issues.push('The portfolio and contribution must add up to more than R$ 0.');

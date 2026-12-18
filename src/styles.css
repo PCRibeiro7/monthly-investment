@@ -271,6 +271,21 @@ dialog .actions { margin-top: 26px; justify-content: end; }
 .workbook-dropzone img { transition: transform .2s; }
 .is-dragging img { transform: translateY(-4px); }
 .workbook-dropzone h2 { margin: 12px 0 4px; font-size: 20px; letter-spacing: -.025em; }
+.replace-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    pointer-events: none;
+    background: #112c2470;
+    backdrop-filter: blur(4px);
+    text-align: center;
+}
+
+.replace-overlay .panel { width: min(100%, 460px); padding: 14px; }
+.replace-overlay p { max-width: 34ch; font-size: 14px; text-wrap: balance; }
 #workbook-format { font-size: 14px; }
 #upload {
     min-height: 48px;

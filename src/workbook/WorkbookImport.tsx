@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, DragEvent as ReactDragEvent, Ref } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { ChangeEvent, Ref } from 'react';
 import { ChevronDown, Download, FileSpreadsheet, LockKeyhole, Table2, Trash2, Upload } from 'lucide-react';
 import workbook from '../assets/workbook.svg';
 import { Status } from '../components/Status';
@@ -15,61 +15,73 @@ interface WorkbookImportProps {
 
 export function WorkbookImport({ source, uploadButtonRef, onImport, onClear, status }: WorkbookImportProps) {
     const fileInput = useRef<HTMLInputElement>(null);
+    const importZone = useRef<HTMLDivElement>(null);
     const clearDialog = useRef<HTMLDialogElement>(null);
     const hasPortfolio = source !== null;
     const [draggingWorkbook, setDraggingWorkbook] = useState(false);
     const [showFormat, setShowFormat] = useState(false);
-    const dragDepth = useRef(0);
+
+    const importDroppedWorkbook = useEffectEvent((files: FileList) => {
+        if (hasPortfolio) window.scrollTo({ top: 0 });
+        void onImport(files);
+    });
 
     useEffect(() => {
-        function preventFileNavigation(event: DragEvent) {
-            if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+        const controller = new AbortController();
+        const { signal } = controller;
+        let dragDepth = 0;
+
+        function isDropTarget(event: DragEvent) {
+            if (document.querySelector('dialog[open]')) return false;
+            return !importZone.current || (event.target instanceof Node && importZone.current.contains(event.target));
         }
 
-        window.addEventListener('dragover', preventFileNavigation);
-        window.addEventListener('drop', preventFileNavigation);
-        return () => {
-            window.removeEventListener('dragover', preventFileNavigation);
-            window.removeEventListener('drop', preventFileNavigation);
-        };
+        function enterDropzone(event: DragEvent) {
+            if (!event.dataTransfer?.types.includes('Files') || !isDropTarget(event)) return;
+            event.preventDefault();
+            dragDepth++;
+            if (dragDepth > 1) return;
+            setDraggingWorkbook(true);
+            // An external drag can be canceled without a final dragleave or dragend.
+            window.addEventListener('pointermove', resetDrag, { once: true, signal });
+        }
+
+        function leaveDropzone(event: DragEvent) {
+            if (!dragDepth || !isDropTarget(event)) return;
+            dragDepth--;
+            if (!dragDepth) setDraggingWorkbook(false);
+        }
+
+        function resetDrag() {
+            dragDepth = 0;
+            setDraggingWorkbook(false);
+        }
+
+        function allowWorkbookDrop(event: DragEvent) {
+            if (!event.dataTransfer?.types.includes('Files')) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = isDropTarget(event) ? 'copy' : 'none';
+        }
+
+        function dropWorkbook(event: DragEvent) {
+            if (!event.dataTransfer?.types.includes('Files')) return;
+            event.preventDefault();
+            resetDrag();
+            if (isDropTarget(event)) importDroppedWorkbook(event.dataTransfer.files);
+        }
+
+        window.addEventListener('dragenter', enterDropzone, { signal });
+        window.addEventListener('dragleave', leaveDropzone, { signal });
+        window.addEventListener('dragover', allowWorkbookDrop, { signal });
+        window.addEventListener('dragend', resetDrag, { signal });
+        window.addEventListener('drop', dropWorkbook, { signal });
+        return () => controller.abort();
     }, []);
 
     function selectWorkbook(event: ChangeEvent<HTMLInputElement>) {
         const input = event.currentTarget;
         if (input.files?.length) void onImport(input.files);
         input.value = '';
-    }
-
-    function enterDropzone(event: ReactDragEvent<HTMLDivElement>) {
-        if (!event.dataTransfer.types.includes('Files')) return;
-
-        event.preventDefault();
-        dragDepth.current++;
-        setDraggingWorkbook(true);
-    }
-
-    function leaveDropzone() {
-        if (dragDepth.current === 0) return;
-
-        dragDepth.current--;
-        if (dragDepth.current === 0) setDraggingWorkbook(false);
-    }
-
-    function allowWorkbookDrop(event: ReactDragEvent<HTMLDivElement>) {
-        if (!event.dataTransfer.types.includes('Files')) return;
-
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-    }
-
-    function dropWorkbook(event: ReactDragEvent<HTMLDivElement>) {
-        const { dataTransfer } = event;
-        if (!dataTransfer.types.includes('Files')) return;
-
-        event.preventDefault();
-        dragDepth.current = 0;
-        setDraggingWorkbook(false);
-        void onImport(dataTransfer.files);
     }
 
     const openFilePicker = () => fileInput.current?.click();
@@ -84,7 +96,8 @@ export function WorkbookImport({ source, uploadButtonRef, onImport, onClear, sta
                         <p id="source"><FileSpreadsheet size={16} />{source || 'Saved portfolio'}</p>
                     </div>
                     <div className="actions">
-                        <button id="replace" type="button" onClick={openFilePicker}>
+                        <button id="replace" type="button" onClick={openFilePicker}
+                            title="Choose a workbook or drop an .xlsx file anywhere on the plan">
                             <Upload size={16} /> Replace workbook
                         </button>
                         <button id="clear" className="icon-button" type="button" aria-label="Clear portfolio" title="Clear portfolio"
@@ -92,6 +105,17 @@ export function WorkbookImport({ source, uploadButtonRef, onImport, onClear, sta
                             <Trash2 size={17} />
                         </button>
                     </div>
+                    {draggingWorkbook && (
+                        <div className="replace-overlay" role="status">
+                            <div className="panel">
+                                <div className="workbook-dropzone is-dragging">
+                                    <img src={workbook} width="122" height="94" alt="" draggable="false" />
+                                    <h2>Drop to replace your workbook</h2>
+                                    <p>Drop one .xlsx file. Your monthly contribution stays the same.</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                     <dialog ref={clearDialog} aria-labelledby="clear-title" aria-describedby="clear-info">
                         <h2 id="clear-title">Clear this portfolio?</h2>
                         <p id="clear-info">This removes the holdings and settings saved in this browser. Your original Excel file stays unchanged.</p>
@@ -107,11 +131,8 @@ export function WorkbookImport({ source, uploadButtonRef, onImport, onClear, sta
                     <p className="intro">Turn your current holdings into a monthly purchase plan.</p>
                     <div className="panel import-panel">
                         <div
+                            ref={importZone}
                             className={draggingWorkbook ? 'workbook-dropzone is-dragging' : 'workbook-dropzone'}
-                            onDragEnter={enterDropzone}
-                            onDragOver={allowWorkbookDrop}
-                            onDragLeave={leaveDropzone}
-                            onDrop={dropWorkbook}
                         >
                             <img src={workbook} width="122" height="94" alt="" draggable="false" />
                             <h2>{draggingWorkbook ? 'Release to import your workbook' : 'Drop your Excel workbook here'}</h2>

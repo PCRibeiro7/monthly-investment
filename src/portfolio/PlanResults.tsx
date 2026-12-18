@@ -1,16 +1,13 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Download, Info } from 'lucide-react';
 import type { Order, Plan } from './calculatePlan';
+import type { Coin } from './holdings';
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function percent(share: number) {
     if (share > 0 && share < .00005) return '<0.01%';
     return (share * 100).toFixed(2) + '%';
-}
-
-function BarSegment({ share, color, title }: { share: number; color: string; title?: string }) {
-    return <div style={{ width: `${share * 100}%`, background: color }} title={title} />;
 }
 
 function Dot({ color }: { color: string }) {
@@ -42,9 +39,13 @@ function PurchaseOrders({ orders, contribution }: Pick<Plan, 'orders' | 'contrib
                     <Download size={16} /> Export CSV
                 </button>
             </div>
-            <div className="bar" id="buyBar">
+            <div id="buyBar">
                 {purchases.map(({ asset, color, share }) => (
-                    <BarSegment key={asset} share={share} color={color} title={`${asset} · ${percent(share)}`} />
+                    <div
+                        key={asset}
+                        style={{ width: `${share * 100}%`, background: color }}
+                        title={`${asset} · ${percent(share)}`}
+                    />
                 ))}
             </div>
             {contribution === 0 && <p className="small">Enter a contribution above R$ 0 to see purchases.</p>}
@@ -75,14 +76,12 @@ function PurchaseOrders({ orders, contribution }: Pick<Plan, 'orders' | 'contrib
     );
 }
 
-function CryptoDistribution({ coins, currentTotal, projectedTotal, currentShare, projectedShare, gap }: Plan['crypto']) {
-    const [bitcoin, ether] = coins;
-    const bars = [
-        { label: 'Current', share: currentShare, visible: currentTotal > 0 },
-        { label: 'Projected', share: projectedShare, visible: projectedTotal > 0 },
-        { label: 'Target', share: bitcoin.target, visible: true }
-    ];
+function coinShare(asset: Coin, total: number, bitcoinShare: number) {
+    if (!total) return '—';
+    return percent(asset === 'BTC' ? bitcoinShare : 1 - bitcoinShare);
+}
 
+function CryptoDistribution({ coins, currentTotal, projectedTotal, currentShare, projectedShare, gap }: Plan['crypto']) {
     let gapLabel = 'Market-cap target achieved.';
     if (projectedTotal === 0) {
         gapLabel = 'No projected crypto holdings.';
@@ -98,24 +97,6 @@ function CryptoDistribution({ coins, currentTotal, projectedTotal, currentShare,
                 <h2>BTC / ETH split</h2>
                 <span className="small">By market cap</span>
             </div>
-            <div id="cryptoBars">
-                {bars.map(({ label, share, visible }) => (
-                    <Fragment key={label}>
-                        <div className="crypto-label">
-                            <span>{label}</span>
-                            <strong>
-                                {visible ? (
-                                    <>BTC <span id={label === 'Target' ? 'ratio' : undefined}>{percent(share)}</span> / ETH {percent(1 - share)}</>
-                                ) : 'No holdings'}
-                            </strong>
-                        </div>
-                        <div className="bar">
-                            <BarSegment share={visible ? share : 0} color={bitcoin.color} />
-                            <BarSegment share={visible ? 1 - share : 0} color={ether.color} />
-                        </div>
-                    </Fragment>
-                ))}
-            </div>
             <div className="scroll">
                 <table aria-label="Crypto holdings">
                     <thead>
@@ -130,9 +111,15 @@ function CryptoDistribution({ coins, currentTotal, projectedTotal, currentShare,
                         {coins.map(({ asset, value, amount, target, color }) => (
                             <tr key={asset}>
                                 <td><Dot color={color} />{asset}</td>
-                                <td>{money.format(value)}</td>
-                                <td>{money.format(value + amount)}</td>
-                                <td>{percent(target)}</td>
+                                <td>
+                                    {money.format(value)}
+                                    <span className="small">{coinShare(asset, currentTotal, currentShare)}</span>
+                                </td>
+                                <td>
+                                    {money.format(value + amount)}
+                                    <strong>{coinShare(asset, projectedTotal, projectedShare)}</strong>
+                                </td>
+                                <td id={asset === 'BTC' ? 'ratio' : undefined}>{percent(target)}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -171,44 +158,31 @@ function AllocationHoldings({ label, tickers }: Pick<Plan['allocations'][number]
     );
 }
 
-const allocationBars = [
-    { label: 'Current', key: 'currentShare' },
-    { label: 'Projected', key: 'projectedShare' },
-    { label: 'Target', key: 'target' }
-] as const;
+function HoldingsByCategory({ allocations }: Pick<Plan, 'allocations'>) {
+    return (
+        <section className="panel category-holdings">
+            <h2 className="section-heading">Holdings by category</h2>
+            <dl>
+                {allocations.map(({ id, label, color, tickers }) => (
+                    <div key={id}>
+                        <dt><Dot color={color} />{label}</dt>
+                        <dd><AllocationHoldings label={label} tickers={tickers} /></dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
+    );
+}
 
 function PortfolioAllocation({ allocations, currentTotal, projectedTotal }: Pick<Plan, 'allocations' | 'currentTotal' | 'projectedTotal'>) {
-    const shares = allocations.map(allocation => ({
-        ...allocation,
-        currentShare: currentTotal ? allocation.value / currentTotal : 0,
-        projectedShare: (allocation.value + allocation.buy) / projectedTotal
-    }));
-
     return (
         <section className="panel allocation">
             <h2>Portfolio allocation</h2>
-            <div id="allocationBars">
-                {allocationBars.map(({ label, key }) => (
-                    <Fragment key={key}>
-                        <span>{label}</span>
-                        <div className="bar">
-                            {shares.map(category => (
-                                <BarSegment
-                                    key={category.id}
-                                    share={category[key]}
-                                    color={category.color}
-                                    title={`${category.label} · ${percent(category[key])}`}
-                                />
-                            ))}
-                        </div>
-                    </Fragment>
-                ))}
-            </div>
             <div className="scroll">
                 <table aria-label="Portfolio allocation by category">
                     <thead>
                         <tr>
-                            <th>Category / holdings</th>
+                            <th>Category</th>
                             <th>Current value</th>
                             <th>Current</th>
                             <th>Buy</th>
@@ -218,14 +192,13 @@ function PortfolioAllocation({ allocations, currentTotal, projectedTotal }: Pick
                         </tr>
                     </thead>
                     <tbody id="allocation">
-                        {shares.map(({ id, label, color, tickers, value, buy, target, currentShare, projectedShare }) => {
+                        {allocations.map(({ id, label, color, value, buy, target }) => {
+                            const currentShare = currentTotal ? value / currentTotal : 0;
+                            const projectedShare = (value + buy) / projectedTotal;
                             const gap = (projectedShare - target) * 100;
                             return (
                                 <tr key={id}>
-                                    <td>
-                                        <Dot color={color} />{label}
-                                        <AllocationHoldings label={label} tickers={tickers} />
-                                    </td>
+                                    <td><Dot color={color} />{label}</td>
                                     <td data-label="Current value">{money.format(value)}</td>
                                     <td data-label="Current">{percent(currentShare)}</td>
                                     <td data-label="Buy" className={buy ? 'buy' : undefined}>{money.format(buy)}</td>
@@ -248,9 +221,10 @@ export function PlanResults({ plan }: { plan: Plan }) {
         <div id="results">
             <div className="two">
                 <PurchaseOrders orders={plan.orders} contribution={plan.contribution} />
-                <CryptoDistribution {...plan.crypto} />
+                <HoldingsByCategory allocations={plan.allocations} />
             </div>
             <PortfolioAllocation {...plan} />
+            <CryptoDistribution {...plan.crypto} />
         </div>
     );
 }

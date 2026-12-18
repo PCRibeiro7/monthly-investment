@@ -233,16 +233,16 @@ tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 680
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .two .section-heading { min-height: 40px; margin-bottom: 20px; }
 #csv { padding: 9px 14px; min-height: 39px; font-size: 13px; }
-.bar {
+#buyBar {
     display: flex;
-    height: 11px;
+    height: 15px;
+    margin-bottom: 16px;
     border-radius: 5px;
     overflow: hidden;
     background: #edf1ee;
 }
 
-.bar div { transition: width .2s; }
-#buyBar { height: 15px; margin-bottom: 16px; }
+#buyBar div { transition: width .2s; }
 .dot {
     display: inline-block;
     width: 10px;
@@ -254,15 +254,8 @@ tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 680
 .buy { font-weight: 680; color: var(--accent); }
 .unfunded { color: #6b7973; }
 .unfunded td { font-weight: 450; }
-.crypto-label, #allocationBars {
-    font-size: 13px;
-    color: var(--muted);
-    font-weight: 500;
-}
-
-.crypto-label { display: flex; justify-content: space-between; gap: 8px; }
-.crypto-label strong { text-align: right; font-weight: 570; color: var(--ink); }
-#cryptoBars .bar { margin: 7px 0 14px; }
+.allocation .scroll, .crypto .scroll { margin-top: 14px; }
+#cryptoTable td > :is(.small, strong) { margin-left: 14px; }
 #cryptoGap {
     display: flex;
     align-items: flex-start;
@@ -275,25 +268,16 @@ tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 680
 }
 
 #cryptoGap svg { margin-top: 2px; }
-#allocationBars {
-    margin: 22px 0;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 10px 18px;
-}
-
-#allocation td { vertical-align: top; padding-block: 15px; }
-#allocation td:first-child { width: 30%; }
+.category-holdings dl > div { padding-block: 12px; }
+.category-holdings dl > div + div { border-top: 1px solid #e7ece8; }
+.category-holdings dl > div:last-child { padding-bottom: 0; }
+.category-holdings dt { font-size: 14px; font-weight: 620; }
 .allocation-holdings {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
     margin: 6px 0 0 19px;
-    max-width: 270px;
-    font-weight: 420;
     overflow-wrap: anywhere;
-    white-space: normal;
 }
 
 .allocation-holdings span, .allocation-holdings button {
@@ -328,6 +312,15 @@ footer p { font-size: 13px; margin-top: 6px; }
 @media (max-width: 900px) {
     .two { grid-template-columns: minmax(0, 1fr); }
     .plan-screen main { max-width: 780px; }
+    .category-holdings dl > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+    }
+    .category-holdings .section-heading { min-height: 0; }
+    .allocation-holdings { margin: 0; }
     .allocation thead, .holdings thead {
         position: absolute;
         clip-path: inset(50%);
@@ -359,7 +352,7 @@ footer p { font-size: 13px; margin-top: 6px; }
         font-size: 12px;
         font-weight: 470;
     }
-    .allocation-holdings { max-width: none; }
+    #cryptoTable td > :is(.small, strong) { display: block; margin-left: 0; font-size: inherit; }
     .holdings table, #holdings { display: block; }
     #holdings tr {
         display: grid;
@@ -403,22 +396,20 @@ footer p { font-size: 13px; margin-top: 6px; }
     .metric { gap: 4px; }
     .market-data .status, #count, .pending { font-size: 11px; padding: 3px 6px; }
     summary { gap: 7px; font-size: 13px; }
-    .two h2, .allocation h2 { font-size: 19px; }
+    #results h2 { font-size: 19px; }
     .two .section-heading { margin-bottom: 15px; }
     #csv { padding: 9px 11px; }
-    .two th, .two td { padding-inline: 2px; }
-    .two th, .crypto-label { font-size: 12px; }
-    .crypto table { font-size: 12px; }
+    .two th, .two td, .crypto th, .crypto td { padding-inline: 2px; }
+    #results th { font-size: 12px; }
+    .crypto table { font-size: 13px; }
     .dot { width: 8px; height: 8px; margin-right: 6px; }
     #allocation tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .allocation-holdings { margin-left: 14px; }
-    #allocationBars { gap: 8px 12px; }
 }
 
 @media (max-width: 380px) {
-    .two td { font-size: 12px; }
+    #results td { font-size: 12px; }
     .crypto td .dot { display: none; }
-    .two h2 { font-size: 17px; }
+    #results h2 { font-size: 17px; }
     .plan-screen .section-heading { gap: 5px; }
     summary { flex-wrap: wrap; }
 }

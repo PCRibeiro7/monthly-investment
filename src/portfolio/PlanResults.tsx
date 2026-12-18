@@ -15,8 +15,8 @@ function Dot({ color }: { color: string }) {
 }
 
 function exportPurchases(orders: Order[]) {
-    const lines = orders.map(({ asset, amount }) => `${asset};${amount.toFixed(2).replace('.', ',')}`);
-    const csv = ['Asset;Amount (BRL)', ...lines].join('\n');
+    const lines = orders.map(({ asset, amount }) => `${asset},${amount.toFixed(2)}`);
+    const csv = ['Asset,Amount (BRL)', ...lines].join('\r\n') + '\r\n';
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;

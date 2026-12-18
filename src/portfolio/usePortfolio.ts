@@ -4,6 +4,7 @@ import type { HoldingOverrides } from './holdings';
 import { refreshMarketData } from './market';
 import type { MarketData } from './market';
 import type { PortfolioInputs } from './calculatePlan';
+import type { TargetAllocation } from './targets';
 import type { StatusMessage } from '../components/Status';
 import { clearSavedPortfolio, emptyPortfolio, readPortfolio, savePortfolio } from './storage';
 import { readHoldings } from '../workbook/readHoldings';
@@ -65,6 +66,10 @@ export function usePortfolio(onWorkbookImported: () => void) {
         setPortfolio(previous => ({ ...previous, inputs: { ...previous.inputs, [field]: value } }));
     }
 
+    function updateTargets(targets: TargetAllocation) {
+        setPortfolio(previous => ({ ...previous, targets }));
+    }
+
     function updateHolding(index: number, overrides: HoldingOverrides) {
         setPortfolio(previous => ({
             ...previous,
@@ -122,6 +127,7 @@ export function usePortfolio(onWorkbookImported: () => void) {
         marketData,
         refreshing,
         updateInput,
+        updateTargets,
         updateHolding,
         importWorkbook,
         refreshMarket,

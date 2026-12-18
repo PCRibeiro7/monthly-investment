@@ -2,8 +2,9 @@ import { useRef } from 'react';
 import { ChevronDown, CircleHelp, LockKeyhole, X } from 'lucide-react';
 import mark from '../assets/mark.svg';
 import { categories } from '../portfolio/holdings';
+import type { TargetAllocation } from '../portfolio/targets';
 
-export function AppHeader() {
+export function AppHeader({ targets }: { targets: TargetAllocation }) {
     const guide = useRef<HTMLDialogElement>(null);
 
     return (
@@ -42,10 +43,11 @@ export function AppHeader() {
                         {categories.map(category => (
                             <div key={category.id}>
                                 <dt><span className="dot" style={{ background: category.color }} />{category.label}</dt>
-                                <dd>{category.target * 100}%</dd>
+                                <dd>{targets[category.id]}%</dd>
                             </div>
                         ))}
                     </dl>
+                    <p>To change these percentages, select <b>Edit targets</b> in Portfolio allocation on your monthly plan.</p>
                 </details>
                 <p className="privacy-note"><LockKeyhole size={17} />Holdings and settings are saved in this browser. You can remove them with Clear portfolio.</p>
             </dialog>

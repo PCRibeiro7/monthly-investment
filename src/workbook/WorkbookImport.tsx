@@ -118,7 +118,7 @@ export function WorkbookImport({ source, uploadButtonRef, onImport, onClear, sta
                     )}
                     <dialog ref={clearDialog} aria-labelledby="clear-title" aria-describedby="clear-info">
                         <h2 id="clear-title">Clear this portfolio?</h2>
-                        <p id="clear-info">This removes the holdings and settings saved in this browser. Your original Excel file stays unchanged.</p>
+                        <p id="clear-info">This removes the holdings, custom targets and settings saved in this browser. Your original Excel file stays unchanged.</p>
                         <div className="actions">
                             <button type="button" onClick={() => clearDialog.current?.close()}>Cancel</button>
                             <button type="button" className="danger" onClick={onClear}>Clear portfolio</button>

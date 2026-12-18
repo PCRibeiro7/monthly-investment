@@ -297,6 +297,50 @@ tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 680
 }
 
 .allocation > p { margin-top: 12px; }
+.edit-targets {
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+    gap: 6px;
+}
+
+.target-editor { width: min(480px, 100% - 32px); }
+.target-fields { margin: 20px 0 16px; }
+.target-fields > div, #target-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.target-fields > div + div { margin-top: 10px; }
+.target-fields label { color: var(--ink); }
+.percent-field { position: relative; flex: 0 0 96px; }
+.percent-field input { padding: 8px 32px 8px 8px; text-align: right; font-size: 16px; }
+.percent-field span {
+    position: absolute;
+    right: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+}
+
+#target-total {
+    min-height: 44px;
+    padding: 10px 13px;
+    border-radius: 9px;
+    color: #7a4c0d;
+    background: #fff5e1;
+    font-size: 14px;
+    font-weight: 560;
+}
+
+#target-total.balanced { color: var(--accent); background: #eaf6ef; }
+#target-total strong { display: flex; align-items: center; gap: 6px; }
+.target-editor .text-button { font-size: 13px; color: var(--muted); margin-right: auto; }
+.target-editor button:disabled { cursor: not-allowed; }
+
 footer { padding: 28px 4px 0; }
 footer h2 { font-size: 15px; letter-spacing: -.01em; font-weight: 620; }
 footer p { font-size: 13px; margin-top: 6px; }
@@ -396,7 +440,10 @@ footer p { font-size: 13px; margin-top: 6px; }
     .metric { gap: 4px; }
     .market-data .status, #count, .pending { font-size: 11px; padding: 3px 6px; }
     summary { gap: 7px; font-size: 13px; }
-    #results h2 { font-size: 19px; }
+    #results .section-heading > h2, #results h2.section-heading { font-size: 19px; }
+    .target-editor .actions { margin-top: 12px; flex-wrap: wrap; }
+    .target-editor .text-button { width: 100%; }
+    .target-editor .actions button:not(.text-button) { flex: 1; padding-inline: 8px; }
     .two .section-heading { margin-bottom: 15px; }
     #csv { padding: 9px 11px; }
     .two th, .two td, .crypto th, .crypto td { padding-inline: 2px; }
@@ -409,7 +456,7 @@ footer p { font-size: 13px; margin-top: 6px; }
 @media (max-width: 380px) {
     #results td { font-size: 12px; }
     .crypto td .dot { display: none; }
-    #results h2 { font-size: 17px; }
+    #results .section-heading > h2, #results h2.section-heading { font-size: 17px; }
     .plan-screen .section-heading { gap: 5px; }
     summary { flex-wrap: wrap; }
 }

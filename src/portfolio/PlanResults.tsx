@@ -2,6 +2,14 @@ import { useState } from 'react';
 import { Download, Info } from 'lucide-react';
 import type { Order, Plan } from './calculatePlan';
 import type { Coin } from './holdings';
+import { TargetEditor } from './TargetEditor';
+import type { TargetAllocation } from './targets';
+
+interface PlanResultsProps {
+    plan: Plan;
+    targets: TargetAllocation;
+    onTargetsChange: (targets: TargetAllocation) => void;
+}
 
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -174,10 +182,14 @@ function HoldingsByCategory({ allocations }: Pick<Plan, 'allocations'>) {
     );
 }
 
-function PortfolioAllocation({ allocations, currentTotal, projectedTotal }: Pick<Plan, 'allocations' | 'currentTotal' | 'projectedTotal'>) {
+function PortfolioAllocation({ plan, targets, onTargetsChange }: PlanResultsProps) {
+    const { allocations, currentTotal, projectedTotal } = plan;
     return (
         <section className="panel allocation">
-            <h2>Portfolio allocation</h2>
+            <div className="section-heading">
+                <h2>Portfolio allocation</h2>
+                <TargetEditor targets={targets} onSave={onTargetsChange} />
+            </div>
             <div className="scroll">
                 <table aria-label="Portfolio allocation by category">
                     <thead>
@@ -216,14 +228,15 @@ function PortfolioAllocation({ allocations, currentTotal, projectedTotal }: Pick
     );
 }
 
-export function PlanResults({ plan }: { plan: Plan }) {
+export function PlanResults(props: PlanResultsProps) {
+    const { plan } = props;
     return (
         <div id="results">
             <div className="two">
                 <PurchaseOrders orders={plan.orders} contribution={plan.contribution} />
                 <HoldingsByCategory allocations={plan.allocations} />
             </div>
-            <PortfolioAllocation {...plan} />
+            <PortfolioAllocation {...props} />
             <CryptoDistribution {...plan.crypto} />
         </div>
     );

@@ -19,13 +19,14 @@ export function App() {
         marketData,
         refreshing,
         updateInput,
+        updateTargets,
         updateHolding,
         importWorkbook,
         refreshMarket,
         clearPortfolio
     } = usePortfolio(focusContributionAfterImport);
-    const { rows, inputs } = portfolio;
-    const { issues, plan } = hasPortfolio && !refreshing ? calculatePlan(rows, inputs) : { issues: [], plan: null };
+    const { rows, inputs, targets } = portfolio;
+    const { issues, plan } = hasPortfolio && !refreshing ? calculatePlan(rows, inputs, targets) : { issues: [], plan: null };
 
     useEffect(() => {
         if (focusAfterPortfolioChange.current === 'cash') cashInput.current?.focus();
@@ -45,7 +46,7 @@ export function App() {
 
     return (
         <div className={hasPortfolio ? 'plan-screen' : 'import-screen'}>
-            <AppHeader />
+            <AppHeader targets={targets} />
             <main>
                 <WorkbookImport
                     source={hasPortfolio ? portfolio.source : null}
@@ -68,7 +69,7 @@ export function App() {
                             onHoldingChange={updateHolding}
                             onMarketRefresh={refreshMarket}
                         />
-                        {plan && <PlanResults plan={plan} />}
+                        {plan && <PlanResults plan={plan} targets={targets} onTargetsChange={updateTargets} />}
                         <footer id="method">
                             <h2>How the plan is calculated</h2>
                             <p>Purchases minimize the sum of squared percentage-point gaps across five asset classes, without selling.

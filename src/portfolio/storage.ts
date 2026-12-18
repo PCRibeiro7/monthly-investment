@@ -1,6 +1,8 @@
 import { GROUP } from './holdings';
 import type { Holding } from './holdings';
 import type { PortfolioInputs } from './calculatePlan';
+import { defaultTargets, isTargetAllocation } from './targets';
+import type { TargetAllocation } from './targets';
 
 const STORAGE_KEY = 'portfolio-rebalancer-v1';
 const LEGACY_EXAMPLE_SOURCE = 'Fictional example portfolio';
@@ -10,6 +12,7 @@ export interface PortfolioState {
     rows: Holding[];
     source: string;
     inputs: PortfolioInputs;
+    targets: TargetAllocation;
 }
 
 const defaultInputs: PortfolioInputs = {
@@ -22,7 +25,8 @@ const defaultInputs: PortfolioInputs = {
 export const emptyPortfolio: PortfolioState = {
     rows: [],
     source: '',
-    inputs: defaultInputs
+    inputs: defaultInputs,
+    targets: defaultTargets
 };
 
 function isHolding(value: unknown): value is Holding {
@@ -47,7 +51,7 @@ export function readPortfolio(): PortfolioState {
         const saved: unknown = JSON.parse(raw);
         if (!saved || typeof saved !== 'object') return emptyPortfolio;
 
-        const { rows, source, cash, fx, bc, ec } = saved as Record<string, unknown>;
+        const { rows, source, cash, fx, bc, ec, targets } = saved as Record<string, unknown>;
         if (source === LEGACY_EXAMPLE_SOURCE || !Array.isArray(rows) || !rows.length || !rows.every(isHolding)) {
             return emptyPortfolio;
         }
@@ -55,6 +59,7 @@ export function readPortfolio(): PortfolioState {
         return {
             rows,
             source: typeof source === 'string' ? source : '',
+            targets: isTargetAllocation(targets) ? targets : defaultTargets,
             inputs: {
                 contribution: readInput(cash, defaultInputs.contribution),
                 exchangeRate: readInput(fx, defaultInputs.exchangeRate),
@@ -67,10 +72,10 @@ export function readPortfolio(): PortfolioState {
     }
 }
 
-export function savePortfolio({ rows, source, inputs }: PortfolioState) {
+export function savePortfolio({ rows, source, inputs, targets }: PortfolioState) {
     const { contribution, exchangeRate, bitcoinMarketCap, etherMarketCap } = inputs;
     // Preserve the v1 storage keys for existing portfolios.
-    const saved = { rows, source, cash: contribution, fx: exchangeRate, bc: bitcoinMarketCap, ec: etherMarketCap };
+    const saved = { rows, source, targets, cash: contribution, fx: exchangeRate, bc: bitcoinMarketCap, ec: etherMarketCap };
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {

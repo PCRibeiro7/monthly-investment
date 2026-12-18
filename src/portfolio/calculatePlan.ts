@@ -1,5 +1,7 @@
 import { categories, GROUP, needsClassification } from './holdings';
 import type { Coin, GroupId, Holding } from './holdings';
+import { defaultTargets } from './targets';
+import type { TargetAllocation } from './targets';
 
 export interface MarketInputs {
     exchangeRate: string;
@@ -11,7 +13,7 @@ export interface PortfolioInputs extends MarketInputs {
     contribution: string;
 }
 
-type Allocation = (typeof categories)[number] & { value: number; tickers: Set<string> };
+type Allocation = (typeof categories)[number] & { target: number; value: number; tickers: Set<string> };
 type FundedAllocation = Allocation & { buy: number };
 
 export interface Order {
@@ -44,8 +46,13 @@ export function roundMoney(amount: number) {
     return Math.round(amount * 100) / 100;
 }
 
-function summarizeHoldings(holdings: Holding[], exchangeRate: number) {
-    const allocations: Allocation[] = categories.map(category => ({ ...category, value: 0, tickers: new Set<string>() }));
+function summarizeHoldings(holdings: Holding[], exchangeRate: number, targets: TargetAllocation) {
+    const allocations: Allocation[] = categories.map(category => ({
+        ...category,
+        target: targets[category.id] / 100,
+        value: 0,
+        tickers: new Set<string>()
+    }));
     const byGroup = new Map<GroupId, Allocation>(allocations.map(allocation => [allocation.id, allocation]));
     const crypto = { BTC: 0, ETH: 0 };
     let unmappedCount = 0;
@@ -137,13 +144,14 @@ function planCryptoBuys(
 
 export function calculatePlan(
     holdings: Holding[],
-    { contribution, exchangeRate, bitcoinMarketCap, etherMarketCap }: PortfolioInputs
+    { contribution, exchangeRate, bitcoinMarketCap, etherMarketCap }: PortfolioInputs,
+    targets: TargetAllocation = defaultTargets
 ): { issues: string[]; plan: Plan | null } {
     const rate = Number(exchangeRate);
     const bitcoinCap = Number(bitcoinMarketCap);
     const etherCap = Number(etherMarketCap);
     const contributionAmount = roundMoney(Number(contribution));
-    const { allocations, crypto, unmappedCount } = summarizeHoldings(holdings, rate);
+    const { allocations, crypto, unmappedCount } = summarizeHoldings(holdings, rate, targets);
     const currentTotal = sum(allocations.map(({ value }) => value));
     const projectedTotal = currentTotal + contributionAmount;
     const issues: string[] = [];

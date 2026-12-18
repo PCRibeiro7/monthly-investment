@@ -9,11 +9,11 @@ export const GROUP = {
     EXCLUDED: 5
 } as const;
 export const categories = [
-    { id: GROUP.BRAZIL, label: 'Stock BR', target: .20, color: '#367462', asset: 'BRAX11' },
-    { id: GROUP.CRYPTO, label: 'Criptomoedas', target: .05, color: '#d99037' },
-    { id: GROUP.SMALL_CAP_EX_US, label: 'Small Cap Value Ex-US', target: .15, color: '#75b7a5', asset: 'AVDV' },
-    { id: GROUP.SMALL_CAP_US, label: 'Small Cap Value US', target: .15, color: '#9a86b3', asset: 'VBR' },
-    { id: GROUP.GLOBAL, label: 'Mercado Global', target: .45, color: '#5785ac', asset: 'TUDO11' }
+    { id: GROUP.BRAZIL, label: 'Stock BR', color: '#367462', asset: 'BRAX11' },
+    { id: GROUP.CRYPTO, label: 'Criptomoedas', color: '#d99037' },
+    { id: GROUP.SMALL_CAP_EX_US, label: 'Small Cap Value Ex-US', color: '#75b7a5', asset: 'AVDV' },
+    { id: GROUP.SMALL_CAP_US, label: 'Small Cap Value US', color: '#9a86b3', asset: 'VBR' },
+    { id: GROUP.GLOBAL, label: 'Mercado Global', color: '#5785ac', asset: 'TUDO11' }
 ] as const;
 
 export type GroupId = (typeof GROUP)[keyof typeof GROUP];
